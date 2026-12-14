@@ -1,0 +1,49 @@
+/* NEXTON finance surfaces: stable semantic palette, no live-state inference. */
+:root {
+  /* V1 legacy workspace retains the host light/dark theme. */
+  --nx-v1-primary: #1f53ff;
+  --nx-v1-canvas: #fafafa;
+  --nx-v1-surface: #ffffff;
+  --nx-v1-text: #0f1115;
+  --nx-v1-border: #e6e7ec;
+  --nx-v1-muted: #5b5e63;
+  --nx-bg: #0b1735;
+  --nx-panel: #112b48;
+  --nx-panel-strong: #091e37;
+  --nx-ink: #edf8ff;
+  --nx-muted: #acc6da;
+  --nx-border: #557d9e;
+  /* Accent and observed tones follow the NEXTON mark: design.md v3 brand.accent and chart.series2 (dark). */
+  --nx-accent: #7a92ff;
+  --nx-accent-ink: #0b1735;
+  --nx-observed: #a8baff;
+  --nx-warning: #ffe0b8;
+  --nx-unknown: #b8ccdc;
+  --nx-radius: 16px;
+  --nx-control-radius: 10px;
+  --nx-control-height: 48px;
+  /* Release-state badges (light surfaces). Dark surfaces override in their module. */
+  --nx-status-live: #0f7a4a;
+  --nx-status-live-bg: rgba(15,122,74,.09);
+  --nx-status-test: #8a5a00;
+  --nx-status-test-bg: rgba(138,90,0,.09);
+  --nx-status-info: #1f53ff;
+  --nx-status-info-bg: rgba(31,83,255,.08);
+  --nx-status-hold: #b4441a;
+  --nx-status-hold-bg: rgba(180,68,26,.08);
+  --nx-status-neutral: #5b5e63;
+  --nx-font: Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  /* Brand mark ribbon tint on always-dark headers (design.md v3 chart.series.2, dark). See components/brand/NextonMark.tsx. */
+  --nx-mark-ribbon-on-dark: #a8baff;
+}
+
+/* Release-status colours on dark surfaces. Marketing pages opt in with
+   `composes: nx-surface-dark from global` (always dark) or nx-surface-auto (follows OS). */
+.nx-surface-dark { --nx-status-live:#6ee7b7; --nx-status-live-bg:rgba(110,231,183,.12); --nx-status-test:#fcd34d; --nx-status-test-bg:rgba(252,211,77,.12); --nx-status-info:#a8baff; --nx-status-info-bg:rgba(168,186,255,.12); --nx-status-hold:#fdba74; --nx-status-hold-bg:rgba(253,186,116,.12); --nx-status-neutral:#acc6da; }
+@media (prefers-color-scheme: dark) { .nx-surface-auto { --nx-status-live:#6ee7b7; --nx-status-live-bg:rgba(110,231,183,.12); --nx-status-test:#fcd34d; --nx-status-test-bg:rgba(252,211,77,.12); --nx-status-info:#a8baff; --nx-status-info-bg:rgba(168,186,255,.12); --nx-status-hold:#fdba74; --nx-status-hold-bg:rgba(253,186,116,.12); --nx-status-neutral:#acc6da; } }
+
+
+/* Korean text breaks between words, so words such as 문의 or 토큰 stay whole at a line end.
+   Long unbroken strings such as addresses still wrap. :where() keeps specificity at zero,
+   so any component rule (for example word-break: break-all on an address) still wins. */
+:where(body) { word-break: keep-all; overflow-wrap: break-word; }

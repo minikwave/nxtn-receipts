@@ -1,0 +1,20 @@
+*{box-sizing:border-box}body{margin:0;background:var(--nx-bg);color:var(--nx-ink);font:16px/1.55 var(--nx-font);word-break:keep-all;overflow-wrap:anywhere}
+:root{--nx-font:Pretendard,Inter,system-ui,-apple-system,'Segoe UI','Malgun Gothic',sans-serif}
+.nx-nav,.nx-home,.nx-bottom{max-width:930px;margin:auto;padding:20px 26px}
+.nx-nav,.nx-nav div,.wordmark,.nx-row{display:flex;align-items:center;gap:20px;justify-content:space-between}
+.nx-nav{border-bottom:1px solid var(--nx-border)}.nx-nav div{gap:15px}.nx-nav a{font-size:14px;text-decoration:none;font-weight:650;min-height:42px;display:flex;align-items:center}
+.nx-nav .wordmark{gap:10px;color:var(--nx-ink);font-size:19px;letter-spacing:.8px}.wordmark img{width:38px;border-radius:12px}
+.nx-home{padding-block:46px 30px}.nx-home h1{font-size:clamp(31px,5vw,52px);line-height:1.14;letter-spacing:-.045em;margin:10px 0 16px}
+a{color:var(--nx-observed);font-weight:700}.nx-home a:hover{text-decoration:underline}
+.nx-home p{font-size:17px;color:var(--nx-muted);margin:8px 0 20px;max-width:750px}
+.nx-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:28px auto}
+.nx-cards a,.nx-study,.guide section{display:block;background:var(--nx-panel);border:1px solid var(--nx-border);border-radius:var(--nx-radius);padding:21px 24px;text-decoration:none;color:var(--nx-ink)}
+.nx-cards a:hover{border-color:var(--nx-accent);text-decoration:none;box-shadow:0 0 0 1px var(--nx-accent)}
+.nx-row{font-size:23px;letter-spacing:-.03em;margin-bottom:9px}
+.nx-row span,.nx-kicker{color:var(--nx-observed)}.nx-kicker{font-size:13px;letter-spacing:.06em;font-weight:750}
+.nx-cards strong{font-size:15px}.nx-small,.nx-bottom{font-size:14px;color:var(--nx-muted);font-weight:450;margin-top:6px}
+.nx-study{margin-bottom:20px;background:var(--nx-panel-strong)}.nx-study h2{font-size:23px;margin:10px 0 4px}.nx-study p,.guide p{font-size:16px}
+.guide section{margin-bottom:10px;padding:14px;font-size:14px}.guide b{color:var(--nx-observed);font-size:16px}
+.nx-bottom{border-top:1px solid var(--nx-border);margin-top:10px}
+#root>main:not(.nx-home){min-height:0}
+@media(max-width:590px){.nx-cards{grid-template-columns:1fr;gap:10px;margin:19px auto}.nx-nav,.nx-home,.nx-bottom{padding:16px}.nx-home{padding-top:26px}.nx-nav{gap:8px}.nx-nav div{gap:11px}.nx-nav .wordmark{font-size:16px;letter-spacing:0;gap:6px}.nx-cards a,.nx-study{padding:15px}.nx-row{font-size:19px;margin-bottom:3px}.nx-nav a{font-size:13px}.nx-small{font-size:13px}.nx-home p{font-size:15px}.wordmark img{width:30px}}

@@ -1,2 +1,36 @@
-# nxtn-receipts
-NEXTON Receipts checks EVM transfers for support teams on BNB Smart Chain, Arbitrum, Base and OP Mainnet. Read-only, no wallet required.
+# NEXTON Receipts
+
+[Open the BNB Smart Chain checker](https://nexton-receipts-staging.up.railway.app/bnb) · [Review the checks](https://nexton-receipts-staging.up.railway.app/docs) · [Release status](https://nexton-receipts-staging.up.railway.app/health)
+
+NEXTON is a read-only transfer checker for support teams. The deployed web application integrates **BNB Smart Chain mainnet (56)** and **BSC Testnet (97)** over public RPC. The application runs in the browser. It does not deploy a dedicated checker contract, request signatures, or create transactions.
+
+## BNB Chain
+
+| Network | Asset | What the shipped example shows |
+| --- | --- | --- |
+| BNB Smart Chain, 56 | BNB | Plain [native transfer](https://bscscan.com/tx/0x6a9a545a6b7a0ab028c392b7360d2e5d20b1ee12bee6692848542fcd9bd744ac) |
+| BNB Smart Chain, 56 | NXTN, 18 decimals | [Issuance](https://bscscan.com/tx/0xb9559e08093e3eba54419b5c1bc5e3cd9844303d576ba8f7fda81fec83eef482) from the zero address, excluded from ordinary payments |
+| BSC Testnet, 97 | tBNB | [Test transfer](https://testnet.bscscan.com/tx/0x39edadefca4d37882b26f1c30d374b7ad164e0f0a08dcec9d62c2f149df23734) |
+
+[BNB configuration](bnbconfig.json) lists the RPC URLs, explorers and observed token contract. [Network and event validation](src/lib/v2/receipt-check.ts) is the runtime source of truth. [The BNB tests](test/bnb.test.mjs) enforce consistency between those files. The NXTN address identifies the asset being read. The issuance example provides no evidence of circulation, trading or liquidity.
+
+## Run locally
+
+Use Node.js 24 with npm. No account, API key, wallet or database is required.
+
+~~~sh
+npm ci
+npm test
+npm start
+~~~
+
+Open http://localhost:9091/bnb and select **Try a mismatch**. The previous record can no longer be downloaded. Choose **Restore example**, then **Check offline**. To repeat a query against the network, choose **Check both sources live**. Test cases run without public RPC access. The build generates web.js and web.css. The server only exposes the application and its public static files.
+
+## Evidence and limits
+
+* A live lookup sends a public transaction hash and connection metadata to two fixed endpoints. Expected amounts and recipient inputs stay in the browser. Providers may share infrastructure. A failed or inconsistent observation cannot produce a new positive match.
+* Native checks cover simple top-level transfers with empty input. Token checks require the expected contract, exact quantity, recipient and an unambiguous event. The event key combines chain ID, transaction hash and event index or native.
+* Offline examples use a reduced set of saved fields, including only the selected transfer event. Only a fresh live check compares full RPC responses. A result cannot establish finality, commercial settlement, ownership or customer activity.
+* Other supported routes cover Arbitrum One, Base and OP Mainnet with their respective test networks. The [Arbitrum study](https://nexton-receipts-staging.up.railway.app/research/) uses a fixed historical WPCI/USDC pool sample. The two DuneSQL files still require hosted verification.
+
+All examples are historical public observations. Never send assets to an example address. Avoid including customer records in bug reports.

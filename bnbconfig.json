@@ -1,0 +1,33 @@
+{
+  "product": "NEXTON",
+  "app": "https://nexton-receipts-staging.up.railway.app/bnb",
+  "mode": "read-only",
+  "networks": [
+    {
+      "chainId": 56,
+      "name": "BNB Smart Chain",
+      "native": "BNB",
+      "rpc": [
+        "https://bsc-dataseed.bnbchain.org",
+        "https://bsc-dataseed1.bnbchain.org"
+      ],
+      "explorer": "https://bscscan.com",
+      "observedToken": {
+        "symbol": "NXTN",
+        "address": "0xd415fae36719507a9d5fc6b58e992c4fa26d0889",
+        "decimals": 18
+      }
+    },
+    {
+      "chainId": 97,
+      "name": "BSC Testnet",
+      "native": "tBNB",
+      "rpc": [
+        "https://bsc-testnet-dataseed.bnbchain.org",
+        "https://bsc-testnet-rpc.publicnode.com"
+      ],
+      "explorer": "https://testnet.bscscan.com",
+      "observedToken": null
+    }
+  ]
+}

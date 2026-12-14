@@ -1,0 +1,4 @@
+event_group,transactions,swaps,distinct_senders,missing_sender,usdc_leg
+ALL,48,48,1,0,91.312223
+LP_EVENTS,45,45,1,0,11.940667
+NO_LP_EVENTS,3,3,1,0,79.371556

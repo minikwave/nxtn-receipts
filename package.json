@@ -1,0 +1,21 @@
+{
+  "name": "nexton-receipts",
+  "version": "2.1.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "esbuild main.tsx --minify --bundle --tsconfig=tsconfig.json --jsx=automatic --legal-comments=inline --outfile=web.js",
+    "start": "node server.mjs",
+    "test": "npm run build && node --test smoke.test.mjs test/*.test.mjs"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
