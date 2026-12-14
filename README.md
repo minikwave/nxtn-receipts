@@ -20,7 +20,7 @@ Use Node.js 24 with npm. No account, API key, wallet or database is required.
 
 ~~~sh
 npm ci
-npm test
+npm run verify
 npm start
 ~~~
 
@@ -52,3 +52,11 @@ Open [Compare an order](https://nexton-receipts-staging.up.railway.app/review). 
 The check compares supplied values and a public transfer. It cannot prove who supplied the inputs, whether a transaction was already used, or whether a customer should receive credit. A fresh export contains only the transfer observation. No private order identifiers belong here. [Recheck](https://nexton-receipts-staging.up.railway.app/recheck) remains available for network-only observations.
 
 [Check three Dune exports](https://nexton-receipts-staging.up.railway.app/research/compare#reconcile) compares grouped totals, UTC daily rows and event-level transfers for the fixed Arbitrum sample. The optional local report records file hashes. A match does not authenticate provenance or establish that Dune ran a query.
+
+## Compare records in one browser
+
+[Compare records](https://nexton-receipts-staging.up.railway.app/batch) accepts 2 to 50 NEXTON v1 JSON files, up to 16 KiB each. Select the example to see one Base transfer twice alongside an issuance, a designated lockup outflow and a testnet record. The browser compares files without a network request. File names can be revealed on screen. Only counts are exported.
+
+The event key combines the chain, transaction hash and decimal log position or native. Repeated observations of one key do not establish duplicate credit. Different positions in one transaction may represent separate transfers. Changes in block identity or inconsistent event data need a fresh individual check. Any invalid file prevents a partial report. There is no cross-session registry, payment approval or attribution of users.
+
+The [400 px project mark](https://nexton-receipts-staging.up.railway.app/nexton-400.png) is available directly on the product host.

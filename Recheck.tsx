@@ -91,6 +91,7 @@ export default function Recheck({ko,review=false}:{ko:boolean;review?:boolean}){
      <a href={'https://'+net.explorer+'/tx/'+fresh.hash} target="_blank" rel="noreferrer">{tr('탐색기 열기','Open explorer')} ↗</a></section>:item&&!busy?<p>{tr('파일을 읽었습니다. 아직 체인 기록과 대조하지 않았습니다.','File loaded. Awaiting a fresh network check.')}</p>:null}
    </div>
    {!review&&<p className="nx-limit">{tr('원 주문의 주소와 금액은 별도로 확인하세요. 파일 작성자, 주문 귀속, 최종 확정과 정산 여부는 판정하지 않습니다.','Compare the address and amount with the original order separately. The check cannot establish file authorship, order attribution, finality or settlement.')}</p>}
+   <div className="nx-handoff"><a href={'/batch'+(ko?'?lang=ko':'')}>{tr('여러 기록에서 중복 전송 찾기','Check several records for duplicates')} →</a></div>
    <a href={ko?'/?lang=ko':'/'}>← {tr('네트워크 선택','Choose a network')}</a>
   </main>;
 }

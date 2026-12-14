@@ -1,6 +1,6 @@
 {
   "name": "nexton-receipts",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "private": true,
   "type": "commonjs",
   "engines": {
@@ -9,13 +9,18 @@
   "scripts": {
     "build": "esbuild main.tsx --minify --bundle --tsconfig=tsconfig.json --jsx=automatic --legal-comments=inline --outfile=web.js",
     "start": "node server.mjs",
-    "test": "npm run build && node --test smoke.test.mjs test/*.test.mjs"
+    "test": "npm run build && node --test smoke.test.mjs test/*.test.mjs",
+    "typecheck": "tsc --noEmit --allowImportingTsExtensions --strict --skipLibCheck --module ESNext --moduleResolution bundler --lib es2022,dom,dom.iterable",
+    "verify": "npm run typecheck && npm test"
   },
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
   }
 }

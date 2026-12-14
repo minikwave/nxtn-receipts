@@ -18,3 +18,16 @@ test('public product includes only the documented read-only routes',async t=>{
  assert.equal((await fetch(u+'/',{method:'POST'})).status,405);
  for(const path of ['/server.mjs','/api','/package.json','/railway.toml'])assert.equal((await fetch(u+path)).status,404);
 });
+
+test('local comparison blocks connections and the directory image is a 400px PNG',async t=>{
+ const app=serve();await new Promise(r=>app.listen(0,'127.0.0.1',r));t.after(()=>app.close());
+ const root='http://127.0.0.1:'+app.address().port;
+ const v=await fetch(root+'/batch?lang=ko');assert.equal(v.status,200);
+ assert.match(v.headers.get('content-security-policy'),/connect-src 'none';/);
+ assert.equal((await fetch(root+'/batch/?lang=ko',{redirect:'manual'})).headers.get('location'),'/batch?lang=ko');
+ assert.equal((await fetch(root+'/batch',{method:'POST'})).status,405);
+ const p=await fetch(root+'/nexton-400.png');assert.equal(p.headers.get('content-type'),'image/png');
+ const buf=Buffer.from(await p.arrayBuffer());assert.equal(buf.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+ assert.equal(buf.readUInt32BE(16),400);assert.equal(buf.readUInt32BE(20),400);
+ assert.equal((await (await fetch(root+'/health')).json()).version,'2.4');
+});
