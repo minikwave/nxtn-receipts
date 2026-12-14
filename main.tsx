@@ -24,7 +24,8 @@ const lang=ko?'?lang=ko':'';
 const home=location.pathname==='/';
 const docs=location.pathname==='/docs';
 const recheck=location.pathname==='/recheck';
-const title=recheck?'Recheck a record':docs?'Technical guide':active?.[1]??'Transfer review';
+const review=location.pathname==='/review';
+const title=review?'Compare an order':recheck?'Recheck a record':docs?'Technical guide':active?.[1]??'Transfer review';
 document.documentElement.lang=ko?'ko':'en';
 document.title='NEXTON | '+title;
 const toNetwork=(n:string)=>'/'+n+lang;
@@ -38,6 +39,7 @@ function Landing(){
  <div className="nx-kicker">NEXTON V2 &nbsp; / &nbsp; {tr('읽기 전용','Read only')}</div>
  <h1>{tr('보낸 금액이 맞게 도착했나요?','Did the right amount arrive?')}</h1>
  <p>{tr('네트워크를 선택해 수취 주소와 금액을 확인하세요. 공개 거래로 먼저 체험할 수 있습니다.','Check a recipient and amount against a public transaction. Start with a saved example or enter your own hash.')}</p>
+ <div className="nx-handoff"><a href={'/review'+lang}>{tr('원주문과 전송 기록 대조','Compare an order with a transfer')} →</a></div>
  <div className="nx-handoff"><a href={'/recheck'+lang}>{tr('전달받은 JSON 기록 다시 확인','Recheck a saved JSON record')} →</a></div>
  <div className="nx-cards">{choices.map(([n,name,assets,id,test])=><a href={toNetwork(n)} key={n}>
  <div className="nx-row"><b>{name}</b><span aria-hidden>↗</span></div>
@@ -72,10 +74,12 @@ function Docs(){
  <p>{tr('전송 기록을 저장한 뒤 다른 담당자가 재검증 화면에서 JSON을 열 수 있습니다. 파일 선택만으로는 조회가 시작되지 않습니다.','A second reviewer can open a transfer JSON locally. A separate click repeats the lookup using the configured endpoints. This works for transfer records only.')}</p>
  <p>{tr('체인과 블록, 해시, 기록 시각, 자산, 정수 수량, 수취 주소와 이벤트를 다시 대조합니다. 파일에 적힌 조회 시각과 작성자 정보는 인증하지 않습니다.','Checks cover the network, block, timestamp, transaction, asset, integer amount, both addresses and event. A new observation cannot authenticate the previous reviewer or the time they checked it.')}</p>
  <a href={'/recheck'+lang}>{tr('기록 다시 확인','Recheck a record')} →</a>
+ <p>{tr('원주문과 별도 거래 해시를 가지고 있다면 네트워크·자산·주소·수량·해시를 직접 입력하고 토큰은 로그 순번도 대조하세요. 불일치·발행·지정 락업 출고는 이 경로에서 조회를 차단합니다.','Compare an independent recipient, exact amount, network, asset, transaction hash and token log index. A mismatch, issuance or recognized lockup outflow blocks the order check before any network request.')}</p>
+ <a href={'/review'+lang}>{tr('원주문 대조','Compare an order')} →</a>
  <h2>06 &nbsp; {tr('재현과 검토','Reproduction')}</h2>
  <p><a href="https://github.com/minikwave/nxtn-receipts">GitHub</a> &nbsp; · &nbsp; <a href="/research/compare">Arbitrum · DuneSQL</a></p>
  <a href={'/'+lang}>← NEXTON</a></main>
 }
-function App(){return <><Header/>{tour&&active?<Walkthrough ko={ko} network={network}/>:home?<Landing/>:recheck?<Recheck ko={ko}/>:docs?<Docs/>:<ReceiptCheck standalone ko={ko} network={active?.[0]} portable/>}
+function App(){return <><Header/>{tour&&active?<Walkthrough ko={ko} network={network}/>:home?<Landing/>:(review||recheck)?<Recheck ko={ko} review={review}/>:docs?<Docs/>:<ReceiptCheck standalone ko={ko} network={active?.[0]} portable/>}
  <footer className="nx-bottom">NEXTON V2 &nbsp; · &nbsp; {tr('전송 내역 대조 도구','Read-only transfer review')} &nbsp; / &nbsp; <a href="/research/">Arbitrum research</a></footer></>}
 createRoot(document.getElementById('root')!).render(<App/>);

@@ -69,9 +69,9 @@ export function readTransfer(raw:string):Pending{
   return {record:r,order};
 }
 
-export async function verifyTransfer(raw:string){
+export async function verifyTransfer(raw:string,signal?:AbortSignal){
   const {order,record}=readTransfer(raw);
-  const fresh=await check(order);
+  const fresh=await check(order,signal);
   ensure(sameEvent(record,fresh),'CHANGED');
   return {...fresh,sourceMode:'LIVE_PAIR' as const,publicReference:isPublicReference(fresh.chainId,fresh.hash)};
 }

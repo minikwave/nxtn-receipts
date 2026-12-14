@@ -44,3 +44,11 @@ The input is limited to a single 16 KiB record. The checker rejects unexpected f
 ## Arbitrum data
 
 [Compare a Dune export](https://nexton-receipts-staging.up.railway.app/research/compare) with a fixed pool sample. The third SQL query produces one row per transaction. Control.csv is a local reference, not a hosted result. The browser compares hashes, senders, liquidity events, direction and raw units. Uploaded rows remain on the device.
+
+## Independent order review
+
+Open [Compare an order](https://nexton-receipts-staging.up.railway.app/review). Enter the original order details and a separately supplied hash. For tokens, verify the displayed contract and provide the decimal log index. Then open one NEXTON transfer JSON. A mismatch, issuance or designated lockup outflow blocks this path before any RPC. Testnets and known examples remain labeled. Changing any input invalidates the prior result.
+
+The check compares supplied values and a public transfer. It cannot prove who supplied the inputs, whether a transaction was already used, or whether a customer should receive credit. A fresh export contains only the transfer observation. No private order identifiers belong here. [Recheck](https://nexton-receipts-staging.up.railway.app/recheck) remains available for network-only observations.
+
+[Check three Dune exports](https://nexton-receipts-staging.up.railway.app/research/compare#reconcile) compares grouped totals, UTC daily rows and event-level transfers for the fixed Arbitrum sample. The optional local report records file hashes. A match does not authenticate provenance or establish that Dune ran a query.

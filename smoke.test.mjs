@@ -7,7 +7,7 @@ test('public product includes only the documented read-only routes',async t=>{
  t.after(()=>app.close());
  const u='http://127.0.0.1:'+app.address().port;
  assert.equal((await (await fetch(u+'/health')).json()).release,release);
- for(const path of ['/','/bnb','/arbitrum','/base','/optimism','/v2/receipts?network=base','/docs','/recheck','/base/walkthrough','/arbitrum/walkthrough','/bnb/walkthrough','/optimism/walkthrough','/research/compare','/research/compare.js','/research/03_Check.sql','/research/Control.csv','/research/','/web.js','/web.css','/research.js','/research/Reference.csv','/research/01_Context.sql','/research/02_Daily.sql','/nexton.png']){
+ for(const path of ['/','/bnb','/arbitrum','/base','/optimism','/v2/receipts?network=base','/docs','/review','/recheck','/base/walkthrough','/arbitrum/walkthrough','/bnb/walkthrough','/optimism/walkthrough','/research/compare','/research/compare.js','/research/03_Check.sql','/research/Control.csv','/research/','/web.js','/web.css','/research.js','/research/Reference.csv','/research/01_Context.sql','/research/02_Daily.sql','/nexton.png']){
    const res=await fetch(u+path);
    assert.equal(res.status,200,path);
    assert.equal(res.headers.get('x-nexton-release'),release);

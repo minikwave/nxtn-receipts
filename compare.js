@@ -35,10 +35,85 @@ function compare(text){
  if(changed+extra+dup+missing)throw Error('Review needed. Changed '+changed+' · missing '+missing+' · unexpected '+extra+' · duplicate '+dup+'. '+issues.join(' / '));
  return '48 of 48 rows match the reference. File origin and dashboard publication remain unverified.';
 }
-let epoch=0;const result=$('result'),waiting=result.textContent;
-$('reset').onclick=()=>{epoch++;$('file').value='';result.className='';result.textContent=waiting};
-$('file').onchange=async function(){
- const id=++epoch,file=this.files[0];this.value='';result.className='';result.textContent='Reading…';
- try{if(!file||file.size>1048576)throw Error('Choose one CSV up to 1 MiB.');const s=await file.text();if(id!==epoch)return;result.textContent=compare(s);result.className='ok'}
- catch(e){if(id===epoch){result.className='bad';result.textContent=e.message}}
+
+// The reference controls are fixed. The files supplied by reviewers are never uploaded.
+const controls=[[["event_group","transactions","swaps","distinct_senders","missing_sender","usdc_leg"],["ALL","48","48","1","0","91.312223"],["LP_EVENTS","45","45","1","0","11.940667"],["NO_LP_EVENTS","3","3","1","0","79.371556"]],[["utc_date","event_group","transactions","distinct_senders","usdc_leg"],["2026-11-14 00:00:00","LP_EVENTS","13","1","2.67096"],["2026-11-15 00:00:00","LP_EVENTS","7","1","1.400991"],["2026-11-16 00:00:00","LP_EVENTS","1","1","0.213663"],["2026-11-17 00:00:00","LP_EVENTS","1","1","0.19028"],["2026-11-18 00:00:00","LP_EVENTS","7","1","1.86854"],["2026-11-19 00:00:00","LP_EVENTS","3","1","0.55302"],["2026-11-21 00:00:00","NO_LP_EVENTS","2","1","78.52433"],["2026-11-23 00:00:00","LP_EVENTS","2","1","0.836654"],["2026-11-25 00:00:00","LP_EVENTS","1","1","0.465016"],["2026-11-30 00:00:00","LP_EVENTS","1","1","0.57842"],["2026-12-03 00:00:00","LP_EVENTS","4","1","1.666655"],["2026-12-04 00:00:00","LP_EVENTS","2","1","0.718645"],["2026-12-05 00:00:00","NO_LP_EVENTS","1","1","0.847226"],["2026-12-07 00:00:00","LP_EVENTS","1","1","0.429122"],["2026-12-08 00:00:00","LP_EVENTS","1","1","0.181216"],["2026-12-11 00:00:00","LP_EVENTS","1","1","0.167485"]]];
+const ids=['context','daily','file'];
+const resultIds=['by-context','by-day','result'];
+const slots=[null,null,null],generation=[0,0,0];
+function fieldsOf(line){
+ return line.split(',').map(v=>{
+  v=v.trim();if(v.startsWith('"')&&v.endsWith('"'))v=v.slice(1,-1);
+  if(!v||v.includes('"'))throw Error('Use the original simple CSV export.');
+  return v;
+ });
 }
+function micro(v){
+ if(!/^(0|[1-9]\d{0,31})(?:\.\d{1,6}0{0,12})?$/.test(v))throw Error('Expected an exact USDC amount with at most six significant decimal places.');
+ const [whole,rest='']=v.split('.');
+ return String(BigInt(whole)*1000000n+BigInt(rest.slice(0,6).padEnd(6,'0')));
+}
+function canonical(key,value){
+ if(key==='utc_date'){
+  if(!/^\d{4}-\d{2}-\d{2}(?:[T ]00:00:00(?:\.0{1,9})?(?:Z| UTC|\+00:00)?)?$/.test(value))throw Error('Expected midnight UTC.');
+  return value.slice(0,10);
+ }
+ if(key==='usdc_leg')return micro(value);
+ return value;
+}
+function aggregate(text,n){
+ const data=controls[n],cols=data[0];
+ const lines=text.replace(/^\uFEFF/,'').trim().split(/\r\n?|\n/);
+ const h=fieldsOf(lines.shift()).map(v=>v.toLowerCase()==='tx_count'?'transactions':v.toLowerCase());
+ if(h.length!==cols.length||!cols.every(k=>h.includes(k)))throw Error('Check the query number and column headers.');
+ if(lines.length!==data.length-1)throw Error('Expected '+(data.length-1)+' rows. Found '+lines.length+'.');
+ const key=row=>n===0?row[0]:row[0]+' / '+row[1];
+ const pending=new Map(data.slice(1).map(row=>[key(row.map((v,i)=>canonical(cols[i],v))),row]));
+ for(const line of lines){
+  const cells=fieldsOf(line);
+  if(cells.length!==h.length)throw Error('Check the number of fields in each row.');
+  const v=cols.map(c=>canonical(c,cells[h.indexOf(c)])),id=key(v);
+  const expected=pending.get(id);
+  if(!expected)throw Error('Unexpected or duplicate group. Review the query window and grouping.');
+  const wrong=cols.filter((c,i)=>canonical(c,expected[i])!==v[i]);
+  if(wrong.length)throw Error('Review '+id+' · '+wrong.join(', ')+'.');
+  pending.delete(id);
+ }
+ if(pending.size)throw Error('Missing rows.');
+ return n===0?'All 3 totals match, including the overall total.':'All 16 UTC groups match the daily reference.';
+}
+function showProgress(){
+ const cnt=slots.filter(Boolean).length;
+ $('all-status').textContent=cnt+' / 3 files match'+(cnt===3?' · Fixed sample only. Origin is unverified.':'');
+ $('save-check').disabled=cnt!==3;
+}
+function resetAt(i){
+ generation[i]++;slots[i]=null;$(ids[i]).value='';
+ const el=$(resultIds[i]);el.className='';el.textContent='Waiting for a CSV.';
+ showProgress();
+}
+$('reset').onclick=()=>ids.forEach((_,i)=>resetAt(i));
+ids.forEach((name,i)=>{
+ $(name).onchange=async function(){
+  const file=this.files[0],el=$(resultIds[i]);resetAt(i);
+  const ticket=generation[i];el.textContent='Reading…';
+  try{
+   if(!file||!file.size||file.size>1048576)throw Error('Choose a CSV up to 1 MiB.');
+   const bytes=await file.arrayBuffer();
+   const raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+   const message=i===2?compare(raw):aggregate(raw,i);
+   const digest=await crypto.subtle.digest('SHA-256',bytes);
+   if(ticket!==generation[i])return;
+   slots[i]={query:['01_Context','02_Daily','03_Check'][i],matchedRows:[3,16,48][i],sha256:Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')};
+   el.textContent=message;el.className='ok';showProgress();
+  }catch(e){if(ticket===generation[i]){el.className='bad';el.textContent=e.message;showProgress()}}
+ };
+});
+$('save-check').onclick=()=>{
+ if(!slots.every(Boolean))return;
+ const report={version:1,scope:'LOCAL_FILE_COMPARISON',sample:'Arbitrum One WPCI/USDC',pool:'0x467f4b89cd73fa2984d299db9a743137dd774eb7',
+ afterUtc:'2026-11-14T07:07:20Z',throughUtc:'2026-12-14T07:07:20Z',
+ comparedAtUTC:new Date().toISOString(),origin:'UNVERIFIED',duneExecution:'NOT_VERIFIED',dashboardPublication:'NOT_VERIFIED',inputs:slots};
+ download(JSON.stringify(report,null,2),'application/json','NEXTON_Arbitrum_local_check.json');
+};
+showProgress();

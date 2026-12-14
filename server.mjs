@@ -11,7 +11,7 @@ function add(path,file){
   const mime=types[ext]+(ext==='png'?'':'; charset=utf-8');
   routes.set(path,{body,mime});
 }
-for(const page of ['/','/v2','/v2/receipts','/bnb','/arbitrum','/base','/optimism','/docs','/recheck','/base/walkthrough','/arbitrum/walkthrough','/bnb/walkthrough','/optimism/walkthrough']) add(page,'index.html');
+for(const page of ['/','/v2','/v2/receipts','/bnb','/arbitrum','/base','/optimism','/docs','/review','/recheck','/base/walkthrough','/arbitrum/walkthrough','/bnb/walkthrough','/optimism/walkthrough']) add(page,'index.html');
 for(const f of ['nexton.png','web.js','web.css','research.js']) add('/'+f,f);
 add('/research/','research.html');
 add('/research/compare','compare.html');
@@ -38,9 +38,9 @@ export function serve(){
   const path=req.url.split('?')[0];
   if(path==='/health'){
     res.writeHead(200,{'Content-Type':'application/json'});
-    return res.end(JSON.stringify({product:'NEXTON',mode:'read-only',version:'2.2',release}));
+    return res.end(JSON.stringify({product:'NEXTON',mode:'read-only',version:'2.3',release}));
   }
-  if(['/bnb/','/base/','/arbitrum/','/optimism/','/docs/','/recheck/','/research/compare/'].includes(path)){
+  if(['/bnb/','/base/','/arbitrum/','/optimism/','/docs/','/review/','/recheck/','/research/compare/'].includes(path)){
     const query=new URLSearchParams(req.url.slice(req.url.indexOf('?')+1));
     res.writeHead(308,{location:path.slice(0,-1)+(query.get('lang')==='ko'?'?lang=ko':'')});return res.end()
   }

@@ -148,15 +148,18 @@ async function read(url:string,hash:string,signal:AbortSignal){
   must(Number.isSafeInteger(i) && Array.isArray(block.transactions));
   return {chainId,receipt,transaction,block,member:block.transactions[i]===hash} as Snapshot;
 }
-export async function check(order:Order){
+export async function check(order:Order,signal?:AbortSignal){
   const {net,hash}=validate(order);
   const controller=new AbortController();
+  if(signal?.aborted)throw Error('CANCELLED');
+  const cancel=()=>controller.abort();
+  signal?.addEventListener('abort',cancel,{once:true});
   const timer=setTimeout(()=>controller.abort(),35000);
   try {
     const [a,b]=await Promise.all(net.urls.map(url=>read(url,hash,controller.signal))).catch(()=>{throw Error('RPC')});
     const report=compare(order,a,b);
     return {...report,sources:net.urls,observedUTC:new Date().toISOString()};
-  } finally {clearTimeout(timer);controller.abort()}
+  } finally {signal?.removeEventListener('abort',cancel);clearTimeout(timer);controller.abort()}
 }
 
 // The review page's existing Arbitrum allowlist applies. Only the hash leaves the form.
