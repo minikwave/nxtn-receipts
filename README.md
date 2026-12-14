@@ -31,6 +31,16 @@ Open http://localhost:9091/bnb and select **Try a mismatch**. The previous recor
 * A live lookup sends a public transaction hash and connection metadata to two fixed endpoints. Expected amounts and recipient inputs stay in the browser. Providers may share infrastructure. A failed or inconsistent observation cannot produce a new positive match.
 * Native checks cover simple top-level transfers with empty input. Token checks require the expected contract, exact quantity, recipient and an unambiguous event. The event key combines chain ID, transaction hash and event index or native.
 * Offline examples use a reduced set of saved fields, including only the selected transfer event. Only a fresh live check compares full RPC responses. A result cannot establish finality, commercial settlement, ownership or customer activity.
-* Other supported routes cover Arbitrum One, Base and OP Mainnet with their respective test networks. The [Arbitrum study](https://nexton-receipts-staging.up.railway.app/research/) uses a fixed historical WPCI/USDC pool sample. The two DuneSQL files still require hosted verification.
+* Other supported routes cover Arbitrum One, Base and OP Mainnet with their respective test networks. The [Arbitrum study](https://nexton-receipts-staging.up.railway.app/research/) uses a fixed historical WPCI/USDC pool sample. The three DuneSQL files still require hosted verification.
 
 All examples are historical public observations. Never send assets to an example address. Avoid including customer records in bug reports.
+
+## Second review
+
+[Open a transfer record](https://nexton-receipts-staging.up.railway.app/recheck) on another device. Choose a version 1 transfer JSON exported by the checker. The file stays local. Only an explicit recheck sends a public transaction hash to the two configured providers. A second export becomes available after both observations agree with the event in the file. Match the recipient and amount against the original order separately.
+
+The input is limited to a single 16 KiB record. The checker rejects unexpected fields, repeated keys and conflicting network metadata. A syntactically correct file is untrusted. The recheck does not authenticate the file author or prove when the first check took place. The names of historical data sources can differ from the current endpoints.
+
+## Arbitrum data
+
+[Compare a Dune export](https://nexton-receipts-staging.up.railway.app/research/compare) with a fixed pool sample. The third SQL query produces one row per transaction. Control.csv is a local reference, not a hosted result. The browser compares hashes, senders, liquidity events, direction and raw units. Uploaded rows remain on the device.

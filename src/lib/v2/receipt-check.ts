@@ -23,7 +23,7 @@ export const networks: Network[] = [
   {id:84532,name:'Base Sepolia',native:'ETH',test:true,explorer:'sepolia.basescan.org',
    urls:['sepolia.base.org','base-sepolia-rpc.publicnode.com'],token:usdc('0x036cbd53842c5426634e7929541ec2318f3dcf7e')},
   {id:11155420,name:'OP Sepolia',native:'ETH',test:true,explorer:'sepolia-optimism.etherscan.io',
-   urls:['sepolia.optimism.io','optimism-sepolia-rpc.publicnode.com'],token:usdc('0x5fd84259d66cd46123540766be93dfe6d43130d7')},
+   urls:['sepolia.optimism.io','optimism-sepolia.drpc.org'],token:usdc('0x5fd84259d66cd46123540766be93dfe6d43130d7')},
 ];
 // https://www.payprotocol.io/lockup — Arbitrum One only.
 // Read-only recognition does not imply allocation, partnership or a redemption route.
@@ -76,12 +76,19 @@ export type Snapshot={
   receipt:Tx&{transactionHash:string;status:string;logs:Log[]};
   transaction:Tx&{hash:string;value:string;input:string;chainId:string;type:string};
 };
+export function transferKind(token:ReturnType<typeof assetContract>,sender:string){
+  if(sender===ZERO)return 'ISSUANCE';
+  if(token===arbWPCI && sender===lockup)return 'LOCKUP_OUTFLOW';
+  return 'TRANSFER';
+}
+
 export function inspect(order:Order,s:Snapshot) {
   const {net,hash,recipient,native,d,units,index,token}=validate(order);
   const {receipt:r,transaction:t,block:b}=s;
   must(uint(s.chainId)===BigInt(net.id) && uint(t.chainId)===BigInt(net.id),'NETWORK');
   must(word(t.hash,64)===hash && word(r.transactionHash,64)===hash);
   must(r.status==='0x1','FAILED');
+  must(typeof t.input==='string' && typeof t.type==='string' && typeof t.value==='string');
   const blockHash=word(b.hash,64),block=uint(b.number).toString();
   must(s.member===true && r.blockHash===blockHash && t.blockHash===blockHash &&
     t.blockNumber===b.number && r.blockNumber===b.number && uint(t.transactionIndex)===uint(r.transactionIndex));
@@ -89,7 +96,7 @@ export function inspect(order:Order,s:Snapshot) {
   const rows:{sender:string;index:string;kind:'TRANSFER'|'ISSUANCE'|'LOCKUP_OUTFLOW'}[]=[];
   if(native){
     must(t.input==='0x' && ['0x0','0x1','0x2'].includes(t.type),'UNSUPPORTED');
-    must(word(t.to,40)===recipient && uint(t.value)===units && t.from.toLowerCase()!==recipient,'NO_MATCH');
+    must(word(t.to,40)===recipient && uint(t.value)===units && t.from.toLowerCase()!==recipient && t.from.toLowerCase()!==ZERO,'NO_MATCH');
     rows.push({sender:t.from.toLowerCase(),index:'native',kind:'TRANSFER'});
   }else{
     const seen=new Set<string>();
@@ -102,7 +109,7 @@ export function inspect(order:Order,s:Snapshot) {
       const addr=(v:string)=>{const a=word(v,64);must(a.startsWith('0x'+'0'.repeat(24)));return '0x'+a.slice(-40)};
       const sender=addr(l.topics[1]),to=addr(l.topics[2]);
       if(to===recipient && sender!==to && BigInt(word(l.data,64))===units && (!index || index===id)){
-        rows.push({sender,index:id,kind:sender===ZERO?'ISSUANCE':(token===arbWPCI && sender===lockup?'LOCKUP_OUTFLOW':'TRANSFER')});
+        rows.push({sender,index:id,kind:transferKind(token,sender)});
       }
     }
   }
@@ -117,7 +124,11 @@ export function inspect(order:Order,s:Snapshot) {
 }
 export function compare(order:Order,a:Snapshot,b:Snapshot){
   const x=inspect(order,a),y=inspect(order,b);
-  must(JSON.stringify(x)===JSON.stringify(y),'DISAGREEMENT');
+  // Event agreement alone does not rule out conflicting transaction envelopes.
+  const ta=a.transaction,tb=b.transaction;
+  must(ta.from.toLowerCase()===tb.from.toLowerCase() && ta.to?.toLowerCase()===tb.to?.toLowerCase()
+    && ta.transactionIndex===tb.transactionIndex && ta.type===tb.type && ta.value===tb.value
+    && ta.input===tb.input && JSON.stringify(x)===JSON.stringify(y),'DISAGREEMENT');
   return x;
 }
 async function read(url:string,hash:string,signal:AbortSignal){
@@ -130,7 +141,8 @@ async function read(url:string,hash:string,signal:AbortSignal){
     return body.result;
   }
   const [chainId,receipt,transaction]=await Promise.all([rpc('eth_chainId',[]),rpc('eth_getTransactionReceipt',[hash]),rpc('eth_getTransactionByHash',[hash])]);
-  uint(receipt.blockNumber);
+  must(typeof transaction.input==='string' && /^0x(?:[0-9a-fA-F]{2})*$/.test(transaction.input),'RPC');
+  uint(transaction.type);uint(transaction.value);uint(receipt.blockNumber);
   const block=await rpc('eth_getBlockByNumber',[receipt.blockNumber,false]);
   const i=Number(uint(receipt.transactionIndex));
   must(Number.isSafeInteger(i) && Array.isArray(block.transactions));
@@ -139,10 +151,11 @@ async function read(url:string,hash:string,signal:AbortSignal){
 export async function check(order:Order){
   const {net,hash}=validate(order);
   const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),20000);
+  const timer=setTimeout(()=>controller.abort(),35000);
   try {
     const [a,b]=await Promise.all(net.urls.map(url=>read(url,hash,controller.signal))).catch(()=>{throw Error('RPC')});
-    return {...compare(order,a,b),sources:net.urls,observedUTC:new Date().toISOString()};
+    const report=compare(order,a,b);
+    return {...report,sources:net.urls,observedUTC:new Date().toISOString()};
   } finally {clearTimeout(timer);controller.abort()}
 }
 

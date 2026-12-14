@@ -11,10 +11,12 @@ function add(path,file){
   const mime=types[ext]+(ext==='png'?'':'; charset=utf-8');
   routes.set(path,{body,mime});
 }
-for(const page of ['/','/v2','/v2/receipts','/bnb','/arbitrum','/base','/optimism','/docs']) add(page,'index.html');
+for(const page of ['/','/v2','/v2/receipts','/bnb','/arbitrum','/base','/optimism','/docs','/recheck','/base/walkthrough','/arbitrum/walkthrough','/bnb/walkthrough','/optimism/walkthrough']) add(page,'index.html');
 for(const f of ['nexton.png','web.js','web.css','research.js']) add('/'+f,f);
 add('/research/','research.html');
-for(const f of ['01_Context.sql','02_Daily.sql','ByContext.csv','Daily.csv','Reference.csv']) add('/research/'+f,f);
+add('/research/compare','compare.html');
+add('/research/compare.js','compare.js');
+for(const f of ['01_Context.sql','02_Daily.sql','ByContext.csv','Daily.csv','Reference.csv','03_Check.sql','Control.csv']) add('/research/'+f,f);
 const hash=createHash('sha256');
 for(const [name,{body}] of routes)hash.update(name).update(body);
 export const release=hash.digest('hex').slice(0,16);
@@ -22,7 +24,7 @@ const origins = ['bsc-dataseed.bnbchain.org','bsc-dataseed1.bnbchain.org',
 'bsc-testnet-dataseed.bnbchain.org','bsc-testnet-rpc.publicnode.com',
 'arb1.arbitrum.io','arbitrum.drpc.org','sepolia-rollup.arbitrum.io','arbitrum-sepolia-rpc.publicnode.com',
 'mainnet.base.org','base-rpc.publicnode.com','sepolia.base.org','base-sepolia-rpc.publicnode.com',
-'mainnet.optimism.io','optimism.drpc.org','sepolia.optimism.io','optimism-sepolia-rpc.publicnode.com'].map(h=>'https://'+h).join(' ');
+'mainnet.optimism.io','optimism.drpc.org','sepolia.optimism.io','optimism-sepolia.drpc.org'].map(h=>'https://'+h).join(' ');
 export function serve(){
  return createServer((req,res)=>{
   res.setHeader('Cache-Control','no-store');
@@ -36,7 +38,11 @@ export function serve(){
   const path=req.url.split('?')[0];
   if(path==='/health'){
     res.writeHead(200,{'Content-Type':'application/json'});
-    return res.end(JSON.stringify({product:'NEXTON',mode:'read-only',version:'2.1',release}));
+    return res.end(JSON.stringify({product:'NEXTON',mode:'read-only',version:'2.2',release}));
+  }
+  if(['/bnb/','/base/','/arbitrum/','/optimism/','/docs/','/recheck/','/research/compare/'].includes(path)){
+    const query=new URLSearchParams(req.url.slice(req.url.indexOf('?')+1));
+    res.writeHead(308,{location:path.slice(0,-1)+(query.get('lang')==='ko'?'?lang=ko':'')});return res.end()
   }
   if(path==='/research'){
     res.writeHead(308,{location:'/research/'});return res.end()
@@ -44,7 +50,7 @@ export function serve(){
   const f=routes.get(path);
   if(!f){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('Not found')}
   if(f.mime.startsWith('text/html'))res.setHeader('Content-Security-Policy',
-    "default-src 'none'; script-src 'self'; connect-src "+(path==='/research/'?"'none'":origins)+
+    "default-src 'none'; script-src 'self'; connect-src "+((path.startsWith('/research/')||path.endsWith('/walkthrough'))?"'none'":origins)+
     "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'");
   res.writeHead(200,{'Content-Type':f.mime,'Content-Length':f.body.length});
   return res.end(req.method==='HEAD'?undefined:f.body);

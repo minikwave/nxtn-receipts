@@ -28,7 +28,7 @@ type Report=Awaited<ReturnType<typeof check>> & {sourceMode:'OFFLINE_REPLAY'|'LI
 
 export default function ReceiptCheck({ko,pay,portable=false,network,standalone=false}:{ko:boolean;pay?:never;portable?:boolean;network?:string;standalone?:boolean}){
   const initial=landingOrder(network);
-  const [desk,setDesk]=useState(!!pay);
+
   const [example,setExample]=useState(initial??baseExample);
   const [swap,setSwap]=useState(false);
   const [chain,setChain]=useState(initial?.chain??56);
@@ -65,7 +65,10 @@ export default function ReceiptCheck({ko,pay,portable=false,network,standalone=f
     }catch(err){
       const label=err instanceof Error?errors[err.message]:null;
       setMessage(label?.[ko?0:1]??tr('체인과 원문 기록의 일치를 확인할 수 없습니다.','Could not corroborate the transaction and block records.'));
-    }finally{setBusy(false)}
+     }finally{
+      setBusy(false);
+      requestAnimationFrame(()=>document.getElementById('receipt-result')?.scrollIntoView({block:'nearest'}));
+    }
   }
   if(swap)return <SwapReview ko={ko} back={()=>{reset();setExampleId(0);setSwap(false)}}/>;
   return <main className={ui.page} lang={ko?'ko':'en'}>
@@ -74,7 +77,8 @@ export default function ReceiptCheck({ko,pay,portable=false,network,standalone=f
       <p className={ui.eyebrow}>EVM &nbsp; / &nbsp; {tr('읽기 전용','READ ONLY')}</p>
       <h1>{net.name} · {tr('전송 확인','Transfer check')}</h1>
       <p>{tr('기존 거래와 예상 수취 내역을 비교합니다. 지갑을 연결하거나 새로 송금할 필요가 없습니다.','Compare an existing transaction to the expected recipient and amount. No wallet connection or new transfer needed.')}</p>
-      <div className={ui.links}><button id="swap" disabled={busy} onClick={()=>setSwap(true)}>{tr('Arbitrum에서 WPCI 교환 내역 확인하기','Check a WPCI swap on Arbitrum')} →</button></div>
+      <div className={ui.links}><a className="nx-handoff-inline" href={ko?'/recheck?lang=ko':'/recheck'}>{tr('전송 JSON 다시 확인','Recheck a transfer JSON')} →</a>
+        <button id="swap" disabled={busy} onClick={()=>setSwap(true)}>{tr('Arbitrum에서 WPCI 교환 내역 확인하기','Check a WPCI swap on Arbitrum')} →</button></div>
       <form onSubmit={submit} onChange={e=>{if((e.target as HTMLElement).id!=='reference')reset()}} autoComplete="off">
         <fieldset disabled={busy}>
           <div className={ui.examples}>
@@ -129,9 +133,10 @@ export default function ReceiptCheck({ko,pay,portable=false,network,standalone=f
           <button id="live-check" type="submit">{busy?tr('대조 중…','Checking…'):tr('두 곳에서 실시간 대조','Check both sources live')}</button>
         </fieldset>
       </form>
-      <div role="status" aria-live="polite">
+      <div role="status" aria-live="polite" id="receipt-result">
         {message&&<p className={ui.alert}>{message}</p>}
         {result&&<section>
+          {isPublicReference(result.chainId,result.hash)&&<small>{tr('공개 예시 거래입니다. 고객 실적으로 집계하지 마세요.','Public example. Exclude from customer metrics.')}</small>}
           <p className={ui.eyebrow}>{result.sourceMode==='LIVE_PAIR'?tr('두 곳에서 실시간 확인','Live · Two sources'):tr('저장 내역 재생','Offline replay')} · {result.mode} · {result.kind}</p>
           <small>{result.observedUTC.slice(0,19).replace('T',' ')} UTC · {result.sources.join(' / ')}</small>
           <h2>{result.kind==='LOCKUP_OUTFLOW'?tr('잠금 계약 출고입니다. 고객 입금에서 제외하세요.','Lockup outflow. Exclude from customer payments.'):result.kind==='ISSUANCE'?tr('발행 기록입니다. 입금에서 제외하세요.','Issuance event. Exclude from payments.'):tr('전송 내역이 일치합니다.','Transfer matches.')}</h2>
@@ -141,6 +146,7 @@ export default function ReceiptCheck({ko,pay,portable=false,network,standalone=f
           <p>{tr('실제 주문 귀속, 지갑 소유, 최종 확정과 정산은 별도 확인이 필요합니다.','Order attribution, wallet control, finality and settlement remain unverified.')}</p>
           <div className={ui.links}><a href={'https://'+net.explorer+'/tx/'+result.hash} rel="noreferrer" target="_blank">{tr('탐색기 열기','Open explorer')} ↗</a>
           <a ref={link=>bindPaperFile(link,JSON.stringify({...result,publicReference:isPublicReference(result.chainId,result.hash)},null,2))} download={'nexton-'+result.sourceMode+'-'+result.chainId+'-'+result.hash.slice(2,12)+'-'+result.index+'.json'}>{tr('대조 기록 저장','Download record')}</a></div>
+          <small>{tr('저장한 JSON은 다른 담당자가 다시 열어 두 곳에서 검증할 수 있습니다.','A second reviewer can open the saved JSON and repeat the check.')} <a href={ko?'/recheck?lang=ko':'/recheck'}>{tr('기록 열기','Open a record')} →</a></small>
         </section>}
       </div>
     </div>
