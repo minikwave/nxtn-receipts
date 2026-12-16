@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readBatch,inspectBatch,exampleBatch,BatchError} from '../src/lib/v2/batch.ts';
+import {readBatch,inspectBatch,exampleBatch,BatchError,workload,selectRows} from '../src/lib/v2/batch.ts';
 import {fixtures} from '../src/lib/v2/receipt-fixtures.ts';
 import {replayExample} from '../src/lib/v2/receipt-examples.ts';
 import {networks} from '../src/lib/v2/receipt-check.ts';
@@ -36,3 +36,48 @@ test('oversized and empty files cannot be read',async()=>{for(const size of [0,1
 test('cancellation during a file read suppresses report and subsequent files',async()=>{let active=true;let n=0;const f={size:1234,text:async()=>{n++;active=false;return JSON.stringify(x)}};assert.equal(await readBatch([f,f],()=>active),null);assert.equal(n,1)});
 test('unreadable file does not leak the exception or partial results',async()=>{const f={size:100,text:async()=>JSON.stringify(x)};await assert.rejects(readBatch([f,{size:29,text(){throw Error('private-file-name')}}]),e=>e.message==='FILE'&&e.position===2)});
 test('network calls are never part of file comparison',async t=>{const rpc=t.mock.method(globalThis,'fetch',()=>{throw Error('NETWORK')});const out=await readBatch(cases.map(r=>({size:999,text:async()=>JSON.stringify(r)})));assert.equal(out.rows.length,10);assert.equal(rpc.mock.callCount(),0)});
+
+test('The batch view keeps differences beyond milliseconds',()=>{
+ const row={...x,timestamp:x.timestamp.replace('Z','001+00:00')};
+ assert.equal(batch(x,row).summary.conflictingFiles,2);
+});
+test('One priority per file preserves all related file references',()=>{
+ const conflict={...fake,quantity:'0.018501',units:'18501'};
+ const multi={...fake,index:'4',eventId:fake.chainId+':'+fake.hash+':4'};
+ const a=batch(fake,conflict,multi,other);
+ const out=workload(a.rows);
+ assert.deepEqual(out,{ALL:4,RELATED:3,CONFLICT:2,REPEATED:0,MULTIPLE:1,EXCLUDED:1,REVIEW:0});
+ assert.deepEqual(a.rows[0].repeat,[2]);
+ assert.deepEqual(a.rows[0].conflict,[2]);
+ assert.deepEqual(a.rows[0].multi,[3]);
+ assert.deepEqual(selectRows(a.rows,'CONFLICT').map(x=>x.position),[1,2]);
+ assert.deepEqual(selectRows(a.rows,'MULTIPLE').map(x=>x.position),[3]);
+ assert.equal(a.summary.usage,'NOT_MEASURED');
+ assert.equal(a.summary.settlement,'NOT_ASSESSED');
+});
+test('Sample repeats remain excluded and the input keeps its original order',()=>{
+ const a=exampleBatch();
+ const before=JSON.stringify(a);
+ assert.deepEqual(workload(a.rows),{ALL:5,RELATED:2,CONFLICT:0,REPEATED:2,MULTIPLE:0,EXCLUDED:3,REVIEW:0});
+ assert.equal(selectRows(a.rows,'RELATED').length,2);
+ assert.equal(selectRows(a.rows,'REVIEW').length,0);
+ assert.equal(selectRows(a.rows,'REPEATED').every(r=>r.excluded),true);
+ assert.equal(a.summary.excludedFiles,5);
+ assert.equal(before,JSON.stringify(a));
+});
+test('A standalone mainnet observation receives a separate review step',()=>{
+ const a=batch(fake,other);
+ assert.equal(workload(a.rows).REVIEW,1);
+ assert.equal(selectRows(a.rows,'REVIEW')[0].position,1);
+ assert.equal(selectRows(a.rows,'EXCLUDED')[0].position,2);
+ assert.equal(selectRows(a.rows,'ALL').length,2);
+ assert.equal(selectRows(a.rows,'RELATED').length,0);
+});
+test('50 identical records keep one repeated key and 50 review positions',()=>{
+ const a=batch(...Array(50).fill(fake));
+ assert.equal(workload(a.rows).REPEATED,50);
+ assert.equal(a.summary.repeatedEventKeys,1);
+ assert.equal(a.summary.excludedFiles,0);
+ assert.equal(selectRows(a.rows,'REPEATED').at(-1).position,50);
+ assert.equal(a.summary.settlement,'NOT_ASSESSED');
+});

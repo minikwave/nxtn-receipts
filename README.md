@@ -60,3 +60,17 @@ The check compares supplied values and a public transfer. It cannot prove who su
 The event key combines the chain, transaction hash and decimal log position or native. Repeated observations of one key do not establish duplicate credit. Different positions in one transaction may represent separate transfers. Changes in block identity or inconsistent event data need a fresh individual check. Any invalid file prevents a partial report. There is no cross-session registry, payment approval or attribution of users.
 
 The [400 px project mark](https://nexton-receipts-staging.up.railway.app/nexton-400.png) is available directly on the product host.
+
+### Review by next step
+
+Use the file filters in **Compare records** to separate conflicting data, repeated event keys, multiple positions in one transaction, otherwise excluded files and remaining order checks. Counts refer to files. A file with several flags appears under its first step and retains every linked position. **Related** covers the first three steps together. The original exclusion flag remains independent of the first step. The download still reports counts for the complete selection. No action confirms a credit.
+
+The batch and single-record views compare UTC block times using up to six fractional digits. Equivalent UTC representations agree. A difference of one microsecond remains visible.
+
+### Check the original before opening a file
+
+In the order form, enter the details from the original ledger and the separately supplied transaction hash. The local input guide checks the format and points to the next field. A token needs a decimal log index, including zero when applicable. The field may stay empty for a simple native transfer.
+
+File selection in this view becomes available after the format check. On a mismatch, the comparison hides the file's transaction details and offers a shortcut back to the field to review. Confirm it against the independent source. Do not change an order just to match a file. Edits clear the previous network result and its download. An explicit click is still required for a network request.
+
+A fresh network-only observation can refer to a test, a public example, issuance or a designated lockup outflow. Those exclusions remain visible in the result. No feature authenticates an independent source, verifies a prior credit or approves a payment.

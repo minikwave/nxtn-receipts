@@ -81,3 +81,23 @@ test('Older OP Sepolia exports still open, fresh checks use only the current pai
  assert.deepEqual(current.sources,['sepolia.optimism.io','optimism-sepolia.drpc.org']);
  assert.equal(calls.some(([url])=>url.includes('publicnode.com')),false);
 });
+
+test('Fresh check accepts the equivalent UTC notation accepted by the batch view',async t=>{
+ const calls=pair(t,f);
+ const file={...base,timestamp:base.timestamp.replace('Z','000+00:00')};
+ const updated=await verifyTransfer(JSON.stringify(file));
+ assert.equal(updated.timestamp,base.timestamp);
+ assert.equal(calls.length,8);
+});
+test('Timestamp order preserves microseconds even when Date.parse rounds to milliseconds',()=>{
+ const ts=base.timestamp.slice(0,19);
+ const input={...base,timestamp:ts+'.000002+00:00',observedUTC:ts+'.000001Z'};
+ assert.throws(()=>readTransfer(JSON.stringify(input)));
+ assert.doesNotThrow(()=>readTransfer(JSON.stringify({...input,observedUTC:ts+'.000002Z'})));
+});
+test('New read still disagrees when one microsecond actually changed',async t=>{
+ const calls=pair(t,f);
+ const shifted={...base,timestamp:base.timestamp.replace('Z','001+00:00')};
+ await assert.rejects(verifyTransfer(JSON.stringify(shifted)),/CHANGED/);
+ assert.equal(calls.length,8);
+});

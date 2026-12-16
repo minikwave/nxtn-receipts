@@ -22,8 +22,13 @@ function validTime(t:string){
   const n=Date.parse(t);
   return Number.isFinite(n)&&new Date(n).toISOString().slice(0,23)===t.slice(0,23);
 }
+// Call only after validTime has accepted a UTC timestamp. Fixed width preserves
+// all six fractional digits while treating UTC suffixes consistently.
+export function utcInstant(t:string){
+  return t.slice(0,20)+t.slice(20).replace(/(?:Z|\+00:00)$/,'').padEnd(6,'0')+'Z';
+}
 export function sameEvent(a:RecordV1,b:Pick<Live,typeof fields[number]>){
-  return fields.every(k=>a[k]===b[k]);
+  return fields.every(k=>k==='timestamp'?utcInstant(a[k])===utcInstant(b[k]):a[k]===b[k]);
 }
 
 // Version 1 transfer files have a flat set of fields and one array of two host names.
@@ -43,7 +48,7 @@ export function readTransfer(raw:string):Pending{
     if(!['version','chainId','decimals','contract'].includes(key)) ensure(typeof r[key]==='string');
   }
   ensure(typeof r.timestamp==='string' && typeof r.observedUTC==='string' &&
-    validTime(r.timestamp)&&validTime(r.observedUTC)&&Date.parse(r.timestamp)<=Date.parse(r.observedUTC));
+    validTime(r.timestamp)&&validTime(r.observedUTC)&&utcInstant(r.timestamp)<=utcInstant(r.observedUTC));
   const order={chain:r.chainId,asset:r.asset,hash:r.hash,recipient:r.recipient,quantity:r.quantity,
     index:r.index==='native'?'':r.index};
   const {net,token,native,hash,index,units,d,recipient}=validate(order);

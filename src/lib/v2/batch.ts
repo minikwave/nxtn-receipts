@@ -1,4 +1,4 @@
-import {readTransfer, sameEvent, maxBytes} from './recheck.ts';
+import {readTransfer, sameEvent, utcInstant, maxBytes} from './recheck.ts';
 import {references,replayExample} from './receipt-examples.ts';
 
 export const maxFiles=50;
@@ -13,10 +13,6 @@ export class BatchError extends Error {
   constructor(position=0){super(position?'FILE':'COUNT');this.position=position}
 }
 function count(n:number){if(n<2||n>maxFiles)throw new BatchError()}
-function instant(s:string){return s.replace(/\+00:00$/,'Z').replace(/0+Z$/,'Z')}
-function agrees(a:Evidence,b:Evidence){
-  return sameEvent({...a,timestamp:instant(a.timestamp)},{...b,timestamp:instant(b.timestamp)})
-}
 export function inspectBatch(texts:string[]){
  count(texts.length);
  const records=texts.map((raw,i)=>{
@@ -37,11 +33,11 @@ export function inspectBatch(texts:string[]){
    for(let j=0;j<i;j++){
      const b=records[j];
      if(a.chainId!==b.chainId||a.hash!==b.hash) continue;
-     const changedBlock=a.block!==b.block||a.blockHash!==b.blockHash||instant(a.timestamp)!==instant(b.timestamp);
+     const changedBlock=a.block!==b.block||a.blockHash!==b.blockHash||utcInstant(a.timestamp)!==utcInstant(b.timestamp);
      if(a.eventId===b.eventId){
        duplicates.add(a.eventId);
        link(i,j,'repeat');
-       if(!agrees(a,b))link(i,j,'conflict');
+       if(!sameEvent(a,b))link(i,j,'conflict');
      }else{
        link(i,j,'multi');
        if(changedBlock)link(i,j,'conflict');
@@ -76,4 +72,27 @@ export async function readBatch(files:Input[],current:()=>boolean=()=>true){
   try{texts.push(await f.text())}catch{throw new BatchError(i+1)}
  }
  return current()?inspectBatch(texts):null;
+}
+
+// Each row has one first action. The evidence and the exported report are immutable.
+export const queues=['CONFLICT','REPEATED','MULTIPLE','EXCLUDED','REVIEW'] as const;
+export type Queue=typeof queues[number];
+export type Filter='ALL'|'RELATED'|Queue;
+export function nextStep(row:Row):Queue{
+ if(row.conflict.length)return 'CONFLICT';
+ if(row.repeat.length)return 'REPEATED';
+ if(row.multi.length)return 'MULTIPLE';
+ return row.excluded?'EXCLUDED':'REVIEW';
+}
+export function selectRows(rows:Row[],filter:Filter){
+ return rows.filter(r=>filter==='ALL'||(filter==='RELATED'?
+  !!(r.conflict.length+r.repeat.length+r.multi.length):nextStep(r)===filter));
+}
+export function workload(rows:Row[]):Record<Filter,number>{
+ const counts={ALL:rows.length,RELATED:0,CONFLICT:0,REPEATED:0,MULTIPLE:0,EXCLUDED:0,REVIEW:0};
+ for(const row of rows){
+  counts[nextStep(row)]++;
+  if(row.conflict.length+row.repeat.length+row.multi.length)counts.RELATED++;
+ }
+ return counts;
 }
