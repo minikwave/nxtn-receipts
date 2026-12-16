@@ -57,9 +57,10 @@ export default function SwapReview({ko,back}:{ko:boolean;back:()=>void}){
   }
   return <main lang={ko?'ko':'en'} className={ui.page}>
     <div className={ui.shell}>
-      <div className={ui.links}><button onClick={back} disabled={busy}>← {tr('입금 내역 대조','Transfer review')}</button><small>NEXTON / V2</small></div>
+      <div className={ui.links}><button onClick={back} disabled={busy}>← {tr('입금 내역 대조','Transfer review')}</button><small>Receipts / EVM</small></div>
       <p className={ui.eyebrow}>ARBITRUM ONE · UNISWAP V3 · 0.30%</p>
       <h1>{tr('WPCI 교환 내역 대조','Review a WPCI swap')}</h1>
+      <small>{tr('공개 거래 기록만 읽습니다. PayChain은 별도 서비스입니다.','Public transaction data only. PayChain is a separate service.')}</small>
       <p>{tr('주문에서 실제로 쓴 수량과 풀이 보낸 수량을 확인합니다. 기존 거래만 조회하며 지갑 연결은 필요 없습니다.','Compare the amount used with the transfer from the pool. Read existing records without a wallet.')}</p>
       <form key={demo} autoComplete="off" onSubmit={submit} onChange={reset}>
         <fieldset disabled={busy}>

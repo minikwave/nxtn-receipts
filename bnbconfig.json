@@ -1,5 +1,7 @@
 {
   "product": "NEXTON",
+  "displayName": "NEXTON V2 / NXTN",
+  "tool": "Receipts",
   "app": "https://nexton-receipts-staging.up.railway.app/bnb",
   "mode": "read-only",
   "networks": [

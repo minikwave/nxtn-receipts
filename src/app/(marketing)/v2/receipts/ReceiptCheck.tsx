@@ -33,7 +33,7 @@ export default function ReceiptCheck({ko,pay,portable=false,network,standalone=f
   const [swap,setSwap]=useState(false);
   const [chain,setChain]=useState(initial?.chain??56);
   const net=networks.find(n=>n.id===chain)!;
-  const [asset,setAsset]=useState(initial?.asset??'NXTN');
+  const [asset,setAsset]=useState(initial?.asset??net.native);
   const [result,setResult]=useState<Report|null>(()=>initial?replayExample(initial):null);
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
@@ -73,8 +73,8 @@ export default function ReceiptCheck({ko,pay,portable=false,network,standalone=f
   if(swap)return <SwapReview ko={ko} back={()=>{reset();setExampleId(0);setSwap(false)}}/>;
   return <main className={ui.page} lang={ko?'ko':'en'}>
     <div className={ui.shell}>
-      <header className={ui.links}><a href={ko?'/?lang=ko':'/'}>← {tr('네트워크 선택','All networks')}</a><b>V2 / EVM</b></header>
-      <p className={ui.eyebrow}>EVM &nbsp; / &nbsp; {tr('읽기 전용','READ ONLY')}</p>
+      <header className={ui.links}><a href={ko?'/?lang=ko':'/'}>← {tr('네트워크 선택','All networks')}</a><b>Receipts / EVM</b></header>
+      <p className={ui.eyebrow}>{tr('읽기 전용 · NXTN 보유 불필요','Read only · No NXTN required')}</p>
       <h1>{net.name} · {tr('전송 확인','Transfer check')}</h1>
       <p>{tr('기존 거래와 예상 수취 내역을 비교합니다. 지갑을 연결하거나 새로 송금할 필요가 없습니다.','Compare an existing transaction to the expected recipient and amount. No wallet connection or new transfer needed.')}</p>
       <div className={ui.links}><a className="nx-handoff-inline" href={ko?'/recheck?lang=ko':'/recheck'}>{tr('전송 JSON 다시 확인','Recheck a transfer JSON')} →</a>
@@ -87,7 +87,7 @@ export default function ReceiptCheck({ko,pay,portable=false,network,standalone=f
                 onChange={e=>{const v=e.target.value;if(!v)clearForm();else loadExample(references[Number(v)])}}>
                 <option value="">{tr('내 거래 직접 입력','Enter my own transaction')}</option>
                 {references.map((o,i)=><option key={o.hash} value={String(i)}>
-                  {networks.find(n=>n.id===o.chain)!.name} · {o.asset}
+                  {o.chain===56?'BSC':networks.find(n=>n.id===o.chain)!.name} · {o.asset}
                   {o.asset==='NXTN'?tr(' · 발행',' · Issuance'):o.asset==='WPCI'?tr(' · 잠금 출고',' · Lockup outflow'):''}
                 </option>)}
               </select>
@@ -107,7 +107,7 @@ export default function ReceiptCheck({ko,pay,portable=false,network,standalone=f
           {demo&&<small>{tr('공개 예시입니다. 예시 주소로 보내지 마세요.','Public example. Never send assets to a sample address.')}</small>}
           <div className={ui.pair}>
             <label>{tr('네트워크','Network')}
-              <select value={chain} onChange={e=>{const next=networks.find(n=>n.id===Number(e.target.value))!;setExampleId(0);setChain(next.id);setAsset(next.token?.symbol??next.native)}}>
+              <select value={chain} onChange={e=>{const next=networks.find(n=>n.id===Number(e.target.value))!;setExampleId(0);setChain(next.id);setAsset(next.id===56?next.native:next.token?.symbol??next.native)}}>
                 {[false,true].map(test=><optgroup key={String(test)} label={test?'Testnet':'Mainnet'}>
                   {networks.filter(n=>n.test===test).map(n=><option key={n.id} value={n.id}>{n.name} · {n.id}</option>)}
                 </optgroup>)}
@@ -121,6 +121,7 @@ export default function ReceiptCheck({ko,pay,portable=false,network,standalone=f
           </div>
           <div key={chain+'-'+asset+'-'+exampleId+'-'+formKey} className={ui.fields}>
             <small>{net.test?tr('테스트넷 · 시험용 자산','TESTNET · Test assets'):tr('메인넷 · 공개 거래','MAINNET · Public transactions')}<br/>{asset===net.native?tr('일반 송금만 지원','Simple transfers only'):assetContract(net,asset)?.address}</small>
+            {asset==='NXTN'&&<small id="nxtn-note">{tr('NXTN 보유는 이용 조건이 아닙니다. 구 NXT 계약 승계나 토큰 전환은 지원하지 않습니다.','No NXTN balance is required. This tool does not migrate NXT contracts or convert tokens.')}</small>}
             <label>{tr('공개 거래 해시','Public transaction hash')}<input name="hash" defaultValue={demo?example.hash:''} required spellCheck={false} placeholder="0x…" maxLength={68}/></label>
             <label>{tr('예상 수취 주소','Expected recipient')}<input name="recipient" defaultValue={demo?example.recipient:''} required spellCheck={false} placeholder="0x…" maxLength={44}/></label>
             <div className={ui.pair}>

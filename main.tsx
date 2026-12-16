@@ -3,6 +3,7 @@ import ReceiptCheck from './src/app/(marketing)/v2/receipts/ReceiptCheck';
 import {networks} from './src/lib/v2/receipt-check';
 import Walkthrough from './Walkthrough';
 import Batch from './Batch';
+import Orders from './Orders';
 import Recheck from './Recheck';
 import './src/app/nexton-brand.css';
 import './public.css';
@@ -27,39 +28,78 @@ const docs=location.pathname==='/docs';
 const recheck=location.pathname==='/recheck';
 const review=location.pathname==='/review';
 const batch=location.pathname==='/batch';
-const title=batch?'Compare records':review?'Compare an order':recheck?'Recheck a record':docs?'Technical guide':active?.[1]??'Transfer review';
+const orders=location.pathname==='/orders';
+const project=location.pathname==='/project';
+const showDemo=active&&!tour&&!orders&&!project&&!docs&&!batch&&!review&&!recheck&&!home;
+const title=project?tr('프로젝트 소개','Project overview'):
+ orders?tr('주문 일괄 대조','Compare orders'):batch?tr('전송 중복 확인','Compare records'):
+ review?tr('원주문 대조','Compare an order'):recheck?tr('기록 다시 확인','Recheck a record'):
+ docs?tr('기술 안내','Technical guide'):home?'Receipts':active?.[1]??tr('전송 확인','Transfer review');
 document.documentElement.lang=ko?'ko':'en';
-document.title='NEXTON | '+title;
+document.title='NEXTON V2 / NXTN | '+title;
 const toNetwork=(n:string)=>'/'+n+lang;
 function Header(){
- return <nav className="nx-nav"><a href={'/'+lang} className="wordmark"><img alt="" src="/nexton.png"/>NEXTON</a>
- <div>{active&&!tour&&<a href={'/'+network+'/walkthrough'+lang}>{tr('36초 시연','36s demo')}</a>}<a href={'/docs'+lang}>{tr('기술 안내','How it works')}</a>
+ return <nav className="nx-nav"><a href={'/'+lang} className="wordmark"><img alt="" src="/nexton.png"/><span>NEXTON V2 <em>/ NXTN</em></span></a>
+ <div><a href={'/project'+lang} aria-current={project?'page':undefined}>{tr('소개','Project')}</a>{showDemo&&<a href={'/'+network+'/walkthrough'+lang}>{tr('36초 시연','36s demo')}</a>}<a href={'/docs'+lang}>{tr('기술 안내','How it works')}</a>
  <a href={location.pathname+'?lang='+(ko?'en':'ko')+(active&&location.pathname===path?'&network='+active[0]:'')}>{tr('English','한국어')}</a></div></nav>
 }
+function Project(){
+ const token=networks.find(n=>n.id===56)?.token;
+ return <main className="nx-home nx-project">
+  <div className="nx-kicker">{tr('프로젝트 소개','Project overview')}</div>
+  <h1>NEXTON V2 <span>/ NXTN</span></h1>
+  <p>{tr('NEXTON V2는 운영팀을 위한 읽기 전용 도구인 Receipts를 제공합니다. 원주문과 공개 전송 기록을 나란히 대조하세요.','Receipts is the read-only tool in NEXTON V2. It helps support teams compare orders with public transfer records.')}</p>
+  <div className="nx-bactions"><a href={'/bnb'+lang}>{tr('BNB 전송 예시 열기','Open a BNB example')} →</a><a href={'/orders'+lang}>{tr('주문 일괄 대조','Compare orders')} →</a></div>
+  <section id="token" aria-labelledby="token-heading">
+   <h2 id="token-heading">{tr('NXTN을 보유해야 하나요?','Do I need NXTN?')}</h2>
+   <p>{tr('NXTN은 BNB Smart Chain에서 대조할 수 있는 토큰입니다. Receipts를 쓰기 위해 NXTN을 사거나 보유하거나 예치할 필요가 없습니다.','NXTN is a token you can check on BNB Smart Chain. You can use Receipts without buying, holding or depositing NXTN.')}</p>
+   {token?.symbol==='NXTN'&&<div className="nx-observed-token"><b>BNB Smart Chain · 56 · {token.symbol}</b><small>{tr('조회 대상 계약 주소 · 송금하지 마세요.','Observed contract address · Do not send funds here.')}</small><code>{token.address}</code></div>}
+   <p>{tr('저장된 NXTN 예시는 발행 기록입니다. 고객 입금, 유통량, 거래량, 유동성의 근거로 쓸 수 없습니다.','The saved NXTN example shows issuance. It cannot establish customer deposits, circulating supply, trading volume or liquidity.')}</p>
+  </section>
+  <section id="history">
+   <h2>{tr('기존 NEXTON과 구 NXT 계약','Earlier NEXTON and legacy NXT contracts')}</h2>
+   <p>{tr('NEXTON은 기존 프로젝트의 명칭입니다. NEXTON V2를 사용해도 구 NXT 계약이 자동 승계되거나 NXT가 NXTN으로 전환되지 않습니다. 계약 승계는 별도 합의와 계약으로 다룹니다.','NEXTON is the earlier project name. Using NEXTON V2 does not automatically transfer legacy NXT contracts or convert NXT into NXTN. Any contract succession is handled by separate agreement.')}</p>
+  </section>
+  <section id="scope">
+   <h2>{tr('PayChain과의 구분','PayChain and public WPCI records')}</h2>
+   <p>{tr('PayChain은 NEXTON V2와 별개인 서비스입니다. 이 도구는 공개된 WPCI 기록을 읽습니다. 이 분석만으로 PayChain과의 제휴, 유동성 제공, NEXTON V2의 예치 자산을 확인할 수 없습니다.','PayChain is a separate service. Receipts reads public WPCI records. These observations do not establish a PayChain partnership, liquidity commitment or deposits in NEXTON V2.')}</p>
+  </section>
+  <a href={'/docs'+lang}>{tr('Receipts 검증 방법','How Receipts checks transfers')} →</a>
+ </main>
+}
 function Landing(){
- return <main className="nx-home">
- <div className="nx-kicker">NEXTON V2 &nbsp; / &nbsp; {tr('읽기 전용','Read only')}</div>
- <h1>{tr('보낸 금액이 맞게 도착했나요?','Did the right amount arrive?')}</h1>
- <p>{tr('네트워크를 선택해 수취 주소와 금액을 확인하세요. 공개 거래로 먼저 체험할 수 있습니다.','Check a recipient and amount against a public transaction. Start with a saved example or enter your own hash.')}</p>
- <div className="nx-handoff"><a href={'/review'+lang}>{tr('원주문과 전송 기록 대조','Compare an order with a transfer')} →</a></div>
- <div className="nx-handoff"><a href={'/recheck'+lang}>{tr('전달받은 JSON 기록 다시 확인','Recheck a saved JSON record')} →</a></div>
- <div className="nx-handoff"><a href={'/batch'+lang}>{tr('여러 기록에서 중복 전송 찾기','Check several records for duplicates')} →</a></div>
+ return <main className="nx-home nx-landing">
+ <div className="nx-kicker">Receipts &nbsp; / &nbsp; {tr('읽기 전용','Read only')}</div>
+ <h1>{tr('원주문과 전송 기록이 일치하나요?','Does the transfer match the order?')}</h1>
+ <p>{tr('Receipts는 NEXTON V2의 전송 대조 도구입니다. 네트워크를 선택하고 공개 예시나 거래 해시로 수취 주소와 금액을 확인하세요.','Receipts is the transfer checker in NEXTON V2. Choose a network and check a recipient and amount using a public example or a transaction hash.')}</p>
+ <div className="nx-access">{tr('NXTN 보유, 지갑 연결, 서명이 필요 없습니다.','No NXTN, wallet connection or signature required.')} <a href={'/project'+lang}>{tr('NXTN 안내','About NXTN')} →</a></div>
  <div className="nx-cards">{choices.map(([n,name,assets,id,test])=><a href={toNetwork(n)} key={n}>
  <div className="nx-row"><b>{name}</b><span aria-hidden>↗</span></div>
  <strong>{assets}</strong><div className="nx-small">Mainnet {id} &nbsp; · &nbsp; Testnet {test}</div></a>)}</div>
+ <section className="nx-tools">
+  <h2>{tr('저장한 기록을 확인하세요','Review saved records')}</h2>
+  <div className="nx-tool-links">
+   <a href={'/review'+lang}>{tr('원주문과 전송 기록 대조','Compare a single order')} →</a>
+   <a href={'/orders'+lang}>{tr('주문 CSV 일괄 대조','Match an order CSV')} →</a>
+   <a href={'/recheck'+lang}>{tr('전달받은 JSON 기록 재검증','Recheck a JSON record')} →</a>
+   <a href={'/batch'+lang}>{tr('여러 기록에서 중복 찾기','Check files for duplicates')} →</a>
+  </div>
+ </section>
  <section className="nx-study">
  <div className="nx-kicker">Arbitrum One &nbsp; / &nbsp; WPCI · USDC</div>
  <h2>{tr('스왑 48건에 발신 주소는 하나였습니다.','One transaction sender across 48 swaps.')}</h2>
  <p>{tr('30일 표본에서 45건은 유동성 변경 이벤트를 포함합니다. 거래 수와 사용자 수를 구별하는 방법을 확인하세요.','45 of the 48 transactions in this 30-day sample also contained liquidity events. Explore how the count changes when you separate them.')}</p>
+ <p className="nx-scope">{tr('공개 표본입니다. PayChain과의 제휴 또는 NEXTON V2의 예치 실적을 입증하지 않습니다.','This public sample cannot establish a PayChain partnership or deposits in NEXTON V2.')}</p>
  <a href={'/research/compare'}>{tr('거래별 대조','Compare transactions')}</a> &nbsp; <a href="/research/">{tr('영문 분석 보기','Explore the pool study')} →</a></section>
  <div className="nx-small">{tr('지갑 연결이나 서명은 필요하지 않습니다. 예시 주소로 자산을 보내지 마세요.','No wallet or signature required. Never send funds to a sample address.')}</div>
  </main>
 }
 function Docs(){
  return <main className="nx-home guide">
- <div className="nx-kicker">NEXTON V2 / {tr('검증 방법','Technical guide')}</div>
+ <div className="nx-kicker">Receipts / {tr('검증 방법','Technical guide')}</div>
  <h1>{tr('전송을 확인하는 방법','How the transfer check works')}</h1>
  <p>{tr('저장된 공개 사례는 브라우저 안에서 재생됩니다. 실시간 대조는 사용자가 요청할 때만 시작합니다.','The saved examples run locally. A live lookup starts only when you request one.')}</p>
+ <p><a href={'/project'+lang}>{tr('NEXTON V2와 NXTN, 구 NXT 계약 안내','NEXTON V2, NXTN and legacy NXT contracts')} →</a></p>
  <h2>01 &nbsp; {tr('네트워크와 자산','Networks and assets')}</h2>
  <p>{tr('동일한 자산 이름 대신 체인 ID와 계약 주소를 조합합니다. 로그 순번은 블록 안에서의 십진수입니다.','The checker matches a chain ID and contract address. The log index is the decimal event position within the block. Simple native transfers have no token event index.')}</p>
  {networks.map(n=><section key={n.id}><b>{n.name} · {n.id}</b>
@@ -81,10 +121,12 @@ function Docs(){
  <a href={'/review'+lang}>{tr('원주문 대조','Compare an order')} →</a>
  <h2>06 &nbsp; {tr('중복 파일 대조','Check for repeated events')}</h2>
  <p>{tr('파일 2~50개를 골라 동일 전송과 다른 로그 순번을 구분하세요. 파일 선택 후에도 네트워크 조회를 하지 않습니다.','Choose 2–50 files to distinguish repeated events from different log positions. The comparison makes no RPC calls.')} <a href={'/batch'+lang}>{tr('파일 대조 열기','Compare records')} →</a></p>
- <h2>07 &nbsp; {tr('재현과 검토','Reproduction')}</h2>
+ <h2>07 &nbsp; {tr('주문 일괄 대조','Compare orders in a batch')}</h2>
+ <p>{tr('독립된 주문 원장과 전송 기록을 이 탭에서만 대조합니다. 최대 50개 주문과 선택한 과거 처리 이력에서 같은 전송을 다시 썼는지 확인하세요.','Compare up to 50 independent orders with transfer records in this tab. Include prior ledger rows to find events already credited.')} <a href={'/orders'+lang}>{tr('주문 일괄 대조 열기','Compare orders')} →</a></p>
+ <h2>08 &nbsp; {tr('재현과 검토','Reproduction')}</h2>
  <p><a href="https://github.com/minikwave/nxtn-receipts">GitHub</a> &nbsp; · &nbsp; <a href="/research/compare">Arbitrum · DuneSQL</a></p>
- <a href={'/'+lang}>← NEXTON</a></main>
+ <a href={'/'+lang}>← NEXTON V2</a></main>
 }
-function App(){return <><Header/>{tour&&active?<Walkthrough ko={ko} network={network}/>:home?<Landing/>:batch?<Batch ko={ko}/>:(review||recheck)?<Recheck ko={ko} review={review}/>:docs?<Docs/>:<ReceiptCheck standalone ko={ko} network={active?.[0]} portable/>}
- <footer className="nx-bottom">NEXTON V2 &nbsp; · &nbsp; {tr('전송 내역 대조 도구','Read-only transfer review')} &nbsp; / &nbsp; <a href="/research/">Arbitrum research</a></footer></>}
+function App(){return <><Header/>{tour&&active?<Walkthrough ko={ko} network={network}/>:home?<Landing/>:project?<Project/>:orders?<Orders ko={ko}/>:batch?<Batch ko={ko}/>:(review||recheck)?<Recheck ko={ko} review={review}/>:docs?<Docs/>:<ReceiptCheck standalone ko={ko} network={active?.[0]} portable/>}
+ <footer className="nx-bottom"><a href={'/project'+lang}>NEXTON V2 / NXTN</a> &nbsp; · &nbsp; Receipts &nbsp; / &nbsp; <a href="/research/">Arbitrum research</a></footer></>}
 createRoot(document.getElementById('root')!).render(<App/>);

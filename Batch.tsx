@@ -26,7 +26,7 @@ export default function Batch({ko}:{ko:boolean}){
    }catch(e){
     if(serial.current!==key)return;
     const n=e instanceof BatchError?e.position:0;
-    setError(n?t('파일 '+n+'을 읽지 못했습니다. NEXTON v1 전송 기록인지 확인하고 전체 파일을 다시 선택하세요.','File '+n+' failed validation. Check that it is a NEXTON v1 transfer record and select the entire set again.'):t('JSON 파일을 2~50개 선택하세요.','Select 2 to 50 JSON files.'));
+    setError(n?t('파일 '+n+'을 읽지 못했습니다. 전송 JSON 형식 v1인지 확인하고 전체 파일을 다시 선택하세요.','File '+n+' failed validation. Check that it is a transfer record in JSON format v1 and select the entire set again.'):t('JSON 파일을 2~50개 선택하세요.','Select 2 to 50 JSON files.'));
    }finally{if(key===serial.current)setLoading(false)}
  }
  const s=view?.summary;
@@ -44,7 +44,7 @@ export default function Batch({ko}:{ko:boolean}){
  };
  const filters:Filter[]=['ALL','RELATED',...queues];
  return <main className="nx-home nx-batch">
-  <div className="nx-kicker">NEXTON &nbsp; / &nbsp; {t('로컬 파일 대조','Local file comparison')}</div>
+  <div className="nx-kicker">Receipts &nbsp; / &nbsp; {t('로컬 파일 대조','Local file comparison')}</div>
   <h1>{t('같은 전송이 두 번 들어왔나요?','Was the same transfer submitted twice?')}</h1>
   <p>{t('선택한 파일에서 체인, 거래 해시, 이벤트 순번을 대조합니다. 전송이 반복되면 원주문과 지급 원장을 함께 확인하세요.','Compare network, transaction hash and event position across files. Check repeated events against the original orders and credit ledger.')}</p>
   <section className="nx-pick">
@@ -100,6 +100,6 @@ export default function Batch({ko}:{ko:boolean}){
   <p>{t('같은 전송 키가 세 파일에서 발견되면 반복 키 1개입니다. 한 거래의 여러 순번은 다른 전송일 수 있습니다. 블록이 바뀌거나 같은 키에 수량 등 다른 내용이 나타나면 충돌로 표시합니다.','A key in three files counts as one repeated key. Different positions can be separate transfers. A block change for the same transaction or different details for one key flag a conflict.')}</p>
   <p>{t('공개 예시, 재생 기록, 테스트넷, 발행 및 지정 락업 출고는 집계 제외에 포함합니다. 나머지 파일도 출처가 확인되지 않았습니다.','Examples, replays, testnets, issuance and designated lockup outflows are marked excluded. Other records are also unverified.')}</p></details>
   <p className="nx-limit">{t('선택한 파일만 비교했습니다. 체인 상태, 과거 지급, 거래 확정과 실사용 여부는 확인하지 않습니다.','This page checks selected files only. It cannot verify chain state, prior credits, finality or customer activity.')}</p>
-  <div className="nx-bactions"><a href={'/review'+(ko?'?lang=ko':'')}>{t('원주문 대조','Compare an order')} →</a><a href={'/recheck'+(ko?'?lang=ko':'')}>{t('영수증 개별 재조회','Recheck a single record')} →</a></div>
+  <div className="nx-bactions"><a href={'/orders'+(ko?'?lang=ko':'')}>{t('주문 일괄 대조','Compare orders')} →</a><a href={'/review'+(ko?'?lang=ko':'')}>{t('원주문 대조','Compare an order')} →</a><a href={'/recheck'+(ko?'?lang=ko':'')}>{t('영수증 개별 재조회','Recheck a single record')} →</a></div>
  </main>
 }

@@ -76,3 +76,56 @@ a{color:var(--nx-observed);font-weight:700}.nx-home a:hover{text-decoration:unde
 .nx-home .nx-hold p{color:var(--nx-ink);margin:6px 0 0;font-size:15px}
 .nx-recheck .nx-exclusion{padding:14px;border-radius:12px;background:#31261a;color:#ffdeab;font-size:16px;font-weight:650}
 .nx-recheck .nx-case{overflow-wrap:anywhere}
+
+.nx-orders .nx-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:20px}
+.nx-orders .nx-steps button{width:100%}
+.nx-orders #orders-status{color:var(--nx-warning);margin-top:16px;font-size:15px}
+.nx-orders #order-rows details{margin:8px 0;border:1px solid var(--nx-border);border-radius:12px;padding:3px 16px;background:var(--nx-panel)}
+.nx-orders #order-rows details[data-priority=CONFLICT]{border-left:4px solid var(--nx-warning)}
+.nx-orders #order-rows summary{padding:10px 0}
+.nx-orders #order-rows strong{color:var(--nx-ink);margin-left:12px}
+.nx-orders #order-filenames{max-height:180px;overflow:auto;color:var(--nx-muted);font-size:14px}
+.nx-orders .nx-limit{margin:12px 0}
+@media(max-width:660px){
+ .nx-orders .nx-steps{grid-template-columns:1fr}
+ .nx-orders #order-rows strong{display:block;margin-left:18px}
+ .nx-orders #order-rows summary{font-size:14px}
+}
+
+/* Product name, token and tool have different roles. */
+.nx-nav .wordmark{white-space:nowrap;letter-spacing:.015em}
+.nx-nav .wordmark em,.nx-project h1 span{color:var(--nx-observed);font-style:normal}
+.nx-nav div{gap:18px}
+.nx-nav [aria-current=page]{color:var(--nx-ink);text-decoration:underline;text-underline-offset:5px}
+.nx-home h1,.nx-project h2{text-wrap:balance}
+.nx-home.nx-landing h1{font-size:clamp(31px,4.6vw,48px)}
+.nx-landing>p{margin-bottom:11px}
+.nx-landing .nx-access{font-size:15px;color:var(--nx-ink)}
+.nx-access a{display:inline-block;margin-left:5px}
+.nx-tools{margin:30px 0 35px}
+.nx-tools h2,.nx-project h2{font-size:22px;letter-spacing:-.02em;margin:0 0 9px}
+.nx-tool-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
+.nx-tool-links a{border-bottom:1px solid var(--nx-border);text-decoration:none;display:flex;align-items:center;min-height:50px;padding:10px 0}
+.nx-landing .nx-scope{font-size:14px}
+.nx-project>section{border-top:1px solid var(--nx-border);padding:24px 0 8px;margin-top:8px}
+.nx-project .nx-bactions{margin-bottom:30px}
+.nx-observed-token{display:grid;gap:5px;margin:16px 0;padding:15px;background:var(--nx-panel);border-radius:var(--nx-control-radius)}
+.nx-observed-token small{color:var(--nx-warning)}
+.nx-observed-token code{font-size:14px;color:var(--nx-observed);overflow-wrap:anywhere}
+@media(max-width:670px){
+ .nx-nav,.nx-nav div{flex-wrap:wrap;gap:4px 14px}
+ .nx-nav div{justify-content:flex-start}
+ .nx-nav a,.nx-access a,.nx-bactions a{min-height:44px}
+ .nx-access a{padding-block:10px}
+ .nx-nav{padding-block:10px}
+ .nx-tool-links{grid-template-columns:1fr}
+ .nx-tool-links a,.nx-landing .nx-access{font-size:14px}
+ .nx-home.nx-landing h1{font-size:clamp(28px,6.2vw,36px)}
+ .nx-landing .nx-cards{margin-top:9px}
+ .nx-project .nx-bactions{margin-bottom:18px}
+}
+@media(max-width:460px){
+ .nx-nav div{width:100%;justify-content:space-between;gap:4px 10px}
+ .nx-nav .wordmark{letter-spacing:.025em}
+ .nx-access a{display:block;width:fit-content;margin:0}
+}

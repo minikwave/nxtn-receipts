@@ -1,8 +1,12 @@
-# NEXTON Receipts
+# NEXTON V2 / NXTN
 
 [Open the BNB Smart Chain checker](https://nexton-receipts-staging.up.railway.app/bnb) · [Review the checks](https://nexton-receipts-staging.up.railway.app/docs) · [Release status](https://nexton-receipts-staging.up.railway.app/health)
 
-NEXTON is a read-only transfer checker for support teams. The deployed web application integrates **BNB Smart Chain mainnet (56)** and **BSC Testnet (97)** over public RPC. The application runs in the browser. It does not deploy a dedicated checker contract, request signatures, or create transactions.
+**Receipts** is the read-only transfer checker in NEXTON V2. Teams can use the tool without buying, holding or depositing NXTN. NXTN is one supported token on BNB Smart Chain. The saved NXTN example shows issuance only.
+
+Open `/project` or `/project?lang=ko` on the local build for the distinction between the earlier NEXTON name, the current product and its token. NEXTON V2 does not automatically assume legacy NXT contracts or convert NXT into NXTN. Any contract succession is handled by separate agreement. PayChain is a separate service. Public WPCI records establish neither a partnership nor a liquidity commitment.
+
+The source build integrates **BNB Smart Chain mainnet (56)** and **BSC Testnet (97)** over public RPC. The application runs in the browser. It does not deploy a dedicated checker contract, request signatures, or create transactions.
 
 ## BNB Chain
 
@@ -25,6 +29,16 @@ npm start
 ~~~
 
 Open http://localhost:9091/bnb and select **Try a mismatch**. The previous record can no longer be downloaded. Choose **Restore example**, then **Check offline**. To repeat a query against the network, choose **Check both sources live**. Test cases run without public RPC access. The build generates web.js and web.css. The server only exposes the application and its public static files.
+
+## Compare orders locally
+
+Open `/orders` or `/orders?lang=ko` on the local build. Use **Try 12 sample orders** to review ten saved example records against twelve orders and one prior credit. For a separate review, choose a CSV from your independent ledger, then select all transfer records in the NEXTON JSON v1 file format together. The page disables outbound connections and keeps inputs in this tab. Changing language reloads the page and clears the inputs.
+
+* Download the blank UTF-8 CSV template. Keep the header and column order. Use 1–50 CHECK rows for new orders and up to 500 PRIOR rows for prior ledger entries. Maximum CSV size is 240,000 bytes. Omit names and internal order IDs.
+* Use the exact token contract and decimal log index. For a native transfer use `native` for both fields. Enter the expected amount in decimal display units from the order ledger.
+* Select 1–50 JSON records of at most 16 KiB each. An invalid file stops the whole comparison. Results identify CSV lines and file positions. Primary counts assign one reason per order. Filters include every reason.
+* PRIOR checks only for a matching chain, hash and event position in the supplied history. A REVIEW candidate still needs a separate live check and an independent ledger review. Never use this output to release funds or authorize refunds.
+* Only the optional counts download persists results. It excludes names, amounts, addresses and hashes. Example records, testnets, issuance and designated lockup outflows are excluded from customer transfers.
 
 ## Evidence and limits
 

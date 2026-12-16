@@ -67,7 +67,7 @@ export default function Recheck({ko,review=false}:{ko:boolean;review?:boolean}){
   const goToInput=()=>{if(state.target)document.getElementById('order-'+state.target)?.focus()};
   const visible=!!r&&(!review||state.canCompare);
   return <main className="nx-home nx-recheck">
-   <div className="nx-kicker">NEXTON &nbsp; / &nbsp; {tr('두 번째 검토','Second review')}</div>
+   <div className="nx-kicker">Receipts &nbsp; / &nbsp; {tr('두 번째 검토','Second review')}</div>
    {review?<><h1>{tr('원주문과 전송 기록 대조','Compare an order with a transfer')}</h1>
    <p>{tr('두 자료를 기기에서 대조한 뒤 두 조회처에서 전송 사실을 확인합니다.','Compare two records locally, then check the transfer with both network sources.')}</p>
    <OrderForm ko={ko} value={order} loaded={!!r} input={state.input} mismatch={!locked&&r&&state.target?issue as Field:null} change={v=>{invalidate();if(!item&&file.current)file.current.value='';setFresh(null);setBusy(false);setMsg('');setOrder(v)}}/>
