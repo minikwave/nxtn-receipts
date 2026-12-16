@@ -90,12 +90,12 @@ document.querySelectorAll('button[data-index]').forEach((b,i)=>{
       if (!requested || running) return;
       cancelWait();
       label();
-      say('Tap play in the YouTube player or press Play to continue.', true);
+      say('If loading stalls, press Play in the frame or open the original.', true);
     }
     function waitForPlay() {
       cancelWait();
       requested = true;
-      timeout = setTimeout(manual, 5000);
+      timeout = setTimeout(manual, 12000);
     }
     function select(next, startNow) {
       if (!Number.isInteger(next) || !clips[next]) return;
@@ -191,6 +191,26 @@ document.querySelectorAll('button[data-index]').forEach((b,i)=>{
       const vars = {autoplay:0, controls:1, playsinline:1, start:c.start, end:c.end};
       if (/^https?:$/.test(location.protocol)) vars.origin = location.origin;
       try {
+        const noAccount = new URLSearchParams(location.search).get('guest')==='1';
+        if(noAccount && 'credentialless' in HTMLIFrameElement.prototype){
+          const iframe=document.createElement('iframe');
+          iframe.id='player';
+          iframe.title='YouTube video player';
+          iframe.credentialless=true;
+          iframe.referrerPolicy='strict-origin-when-cross-origin';
+          iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
+          iframe.allowFullscreen=true;
+          const url=new URL('https://www.youtube.com/embed/'+c.id);
+          url.search=new URLSearchParams({...vars,enablejsapi:1}).toString();
+          iframe.src=url.href;
+          $('player').replaceWith(iframe);
+          document.querySelectorAll('nav a').forEach(a=>{
+            const link=new URL(a.href);
+            link.searchParams.set('guest','1');
+            a.href=link.href;
+          });
+          $('note').append(' Using a fresh player session.');
+        }
         player = new window.YT.Player('player', {
           width:'100%', height:'100%', videoId:c.id, playerVars:vars,
           events:{
