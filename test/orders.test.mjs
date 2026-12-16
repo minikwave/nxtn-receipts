@@ -2,7 +2,7 @@
 // All non-public hashes, addresses, blocks and amounts are synthetic.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {schema,limits,reasons,orders19,reconcile19,renderOrder,demo19} from '../src/lib/v2/orders.ts'
+import {schema,limits,reasons,orders19,reconcile19,renderOrder,demo19,matchesOrderFilter} from '../src/lib/v2/orders.ts'
 import {networks,arbWPCI} from '../src/lib/v2/receipt-check.ts'
 import {references,replayExample} from '../src/lib/v2/receipt-examples.ts'
 
@@ -317,4 +317,78 @@ test('unrelated conflicts on another chain never mark an otherwise matching even
  assert.deepEqual(r.items[0].flags,['REVIEW'])
  assert.deepEqual(r.items[0].related,[])
  assert.deepEqual(r.unpaired,[1,2]);safe(r)
+})
+
+test('prior position is visible without its own transfer file and does not invalidate a distinct event',()=>{
+ const r=reconcile19(table(sub.line,change(prior,'tx_hash',upper(base.order.hash)),prior),[sub.raw])
+ const row=r.items[0]
+ assert.deepEqual(row.flags,['REVIEW'])
+ assert.deepEqual(row.notices,['PRIOR_POSITION'])
+ assert.deepEqual(row.priorRelatedLines,[3,4])
+ assert.deepEqual(row.priorExactLines,[])
+ assert.deepEqual(row.related,[])
+ assert.deepEqual(r.summary.noticeCounts,{BLOCK_MISMATCH:0,PRIOR_POSITION:1,OTHER_POSITION:0})
+ assert.ok(matchesOrderFilter(row,'PRIOR_POSITION'))
+ assert.ok(matchesOrderFilter(row,'REVIEW'))
+ assert.ok(!matchesOrderFilter(row,'PRIOR'))
+ safe(r)
+})
+test('prior event and another position preserve both sets of CSV line numbers',()=>{
+ const r=reconcile19(table(base.line,prior,renderOrder(sub.order,'PRIOR'),prior),[base.raw])
+ assert.deepEqual(r.items[0].priorExactLines,[3,5])
+ assert.deepEqual(r.items[0].priorRelatedLines,[4])
+ assert.deepEqual(r.items[0].flags,['PRIOR'])
+ assert.deepEqual(r.items[0].notices,['PRIOR_POSITION'])
+ assert.equal(r.summary.counts.REVIEW,0)
+ assert.ok(!JSON.stringify(r.summary).includes('Lines'))
+ safe(r)
+})
+test('two checked positions with incomplete evidence remain independently reviewable',()=>{
+ const r=reconcile19(table(base.line,sub.line),[base.raw])
+ assert.deepEqual(r.items.map(i=>i.siblings),[[3],[2]])
+ assert.deepEqual(r.items.map(i=>i.flags),[['REVIEW'],['POSITION']])
+ assert.equal(r.summary.noticeCounts.OTHER_POSITION,2)
+ for(const i of r.items)assert.ok(matchesOrderFilter(i,'OTHER_POSITION')&&!matchesOrderFilter(i,'REUSED'))
+ safe(r)
+})
+test('Native transfer and token position zero do not alias',()=>{
+ const r=reconcile19(table(prior,eth.line),[eth.raw,base.raw])
+ assert.deepEqual(r.items[0].flags,['REVIEW'])
+ assert.deepEqual(r.items[0].notices,['PRIOR_POSITION','OTHER_POSITION'])
+ assert.deepEqual(r.items[0].priorRelatedLines,[2])
+ safe(r)
+})
+test('other chain and unrelated transaction have no prior-position notice',()=>{
+ const different=example(8453,'USDC','2',digest('a'))
+ const r=reconcile19(table(prior,op.line,different.line),[op.raw,different.raw,base.raw])
+ for(const i of r.items){
+  assert.deepEqual(i.notices,[])
+  assert.deepEqual(i.priorRelatedLines,[])
+  assert.deepEqual(i.siblings,[])
+  assert.ok(matchesOrderFilter(i,'ALL'))
+ }
+ safe(r)
+})
+for(const [field,change] of Object.entries({block:{block:'499'},blockHash:{blockHash:digest('1')},timestamp:{timestamp:'2025-01-01T00:00:00.000001Z'}})){
+ test('block discrepancy '+field+' holds all positions including a missing log',()=>{
+  const extra=example(8453,'USDC','4')
+  const r=reconcile19(table(base.line,sub.line,extra.line),[base.raw,toJSON({...sub.record,...change})])
+  assert.equal(r.summary.counts.CONFLICT,3)
+  assert.equal(r.summary.noticeCounts.BLOCK_MISMATCH,3)
+  for(const i of r.items)assert.ok(matchesOrderFilter(i,'BLOCK_MISMATCH'))
+  assert.deepEqual(r.items[2].flags,['CONFLICT','POSITION'])
+  safe(r)
+ })
+}
+test('conflicting amount alone is a conflict but not a changed block',()=>{
+ const r=reconcile19(table(base.line),[base.raw,toJSON({...base.record,quantity:'2',units:'2000000'})])
+ assert.equal(r.items[0].action,'CONFLICT')
+ assert.deepEqual(r.items[0].notices,[])
+ safe(r)
+})
+test('one normalized UTC instant across two positions needs no block hold',()=>{
+ const r=reconcile19(table(base.line,sub.line),[base.raw,toJSON({...sub.record,timestamp:'2025-01-01T00:00:00.000000+00:00'})])
+ assert.equal(r.summary.counts.REVIEW,2)
+ for(const i of r.items)assert.deepEqual(i.notices,['OTHER_POSITION'])
+ safe(r)
 })

@@ -1,5 +1,14 @@
 # NEXTON V2 / NXTN
 
+## 2.5 · Local review build
+
+Open `/engine?lang=ko` or `/engine` after building. NXTN Engine compares two PancakeSwap V3 pools with the same slisBNB input and WBNB output. NEXTON V2 combines this archive with the separate Receipts checker. Use the engine without a wallet. Only the exact historical pairs in the build can be replayed. The browser performs no RPC on this page. Default gas values exclude gas. A change to the B scenario is an additional hypothetical decline. All outputs exclude execution and custody. The live links below point to the existing public service, which may run a previous release.
+
+The team operates independently of PayChain. A read-only ecosystem integration is planned. No shared users, usage or TVL are claimed. The separate adapter experiment is not enabled in this product.
+
+The orders page distinguishes identical event reuse from another event in the same transaction. It holds inconsistent block data found within the supplied JSON files. Historical CSV rows provide event identity, not proof of a block hash.
+
+
 [Open the BNB Smart Chain checker](https://nexton-receipts-staging.up.railway.app/bnb) · [Review the checks](https://nexton-receipts-staging.up.railway.app/docs) · [Release status](https://nexton-receipts-staging.up.railway.app/health)
 
 **Receipts** is the read-only transfer checker in NEXTON V2. Teams can use the tool without buying, holding or depositing NXTN. NXTN is one supported token on BNB Smart Chain. The saved NXTN example shows issuance only.
