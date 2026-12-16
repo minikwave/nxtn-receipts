@@ -20,6 +20,10 @@ for(const f of ['01_Context.sql','02_Daily.sql','ByContext.csv','Daily.csv','Ref
 const hash=createHash('sha256');
 for(const [name,{body}] of routes)hash.update(name).update(body);
 export const release=hash.digest('hex').slice(0,16);
+const founderPath='/founder/ebfbd1bd3591f2671d30811a89cc';
+const founderFilm=readFileSync(new URL('founder.html',import.meta.url));
+const founderPlayer=readFileSync(new URL('player.js',import.meta.url));
+const viewerRelease=createHash('sha256').update(founderFilm).update(founderPlayer).digest('hex').slice(0,16);
 const origins = ['bsc-dataseed.bnbchain.org','bsc-dataseed1.bnbchain.org',
 'bsc-testnet-dataseed.bnbchain.org','bsc-testnet-rpc.publicnode.com',
 'arb1.arbitrum.io','arb-mainnet.g.alchemy.com/public','sepolia-rollup.arbitrum.io','arbitrum-sepolia-rpc.publicnode.com',
@@ -46,6 +50,17 @@ export function serve(){
   }
   if(path==='/research'){
     res.writeHead(308,{location:'/research/'});return res.end()
+  }
+  if(path===founderPath || path===founderPath+'/player.js'){
+    const html=path===founderPath;
+    const body=html?founderFilm:founderPlayer;
+    res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+    res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive, nosnippet');
+    res.setHeader('X-Viewer-Release',viewerRelease);
+    if(html)res.setHeader('Content-Security-Policy',
+      "default-src 'none'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com; style-src 'unsafe-inline'; img-src 'self' https://i.ytimg.com data:; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'");
+    res.writeHead(200,{'Content-Type':(html?'text/html':'text/javascript')+'; charset=utf-8','Content-Length':body.length});
+    return res.end(req.method==='HEAD'?undefined:body);
   }
   const f=routes.get(path);
   if(!f){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('Not found')}
