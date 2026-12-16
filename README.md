@@ -1,5 +1,13 @@
 # NEXTON V2 / NXTN
 
+## 2.7 · Historical pool comparison and replay
+
+Open `/inspect` or `/inspect?lang=ko`. The browser compares two Uniswap V3 fee tiers at a fixed BSC block and tests an optional minimum output in the correct token. The USDT symbol here refers to the 18-decimal Binance-Peg token on this network. The two directions have separate size lists. The comparison excludes gas and additional market movement. This page makes no RPC calls.
+
+The second view checks seven observed PancakeSwap pool events across two existing public BSC transactions. It compares standalone parent-state estimates, a single total-size estimate, and a sequential integer reconstruction. The latter applies only to the recorded single-tick swaps with unchanged active liquidity. The calculation checks each resulting price before continuing. Intermediaries handled both transactions. The data cannot verify a prior order, the final amount received, actual customer activity, revenue or deposits. Gas is shown once for the entire transaction.
+
+Save an original JSON file and reopen it in this version of the inspector. The app recomputes its values from a frozen local catalog and accepts only the exact export, including formatting. A match shows reproducibility against the recorded dataset. It cannot establish the identity of the person who saved the file. The older /quotes export has a separate format.
+
 ## 2.6 · Quote review
 
 Open `/quotes` or `/quotes?lang=ko`. The initial display is an archived BSC sample. Selecting a size never sends a request. An explicit lookup calls PublicNode and Nodeflare from the browser and discloses the public input size and network metadata. No account, transfer or private order is included. The route checks BSC, pins a common recent block, checks the pool mapping and direction, compares both endpoints and checks the block again. It rejects disagreement and stale observations. Block depth is a sampling rule, not a finality guarantee.

@@ -3,6 +3,7 @@ import ReceiptCheck from './src/app/(marketing)/v2/receipts/ReceiptCheck';
 import {networks} from './src/lib/v2/receipt-check';
 import Walkthrough from './Walkthrough';
 import Batch from './Batch';
+import Inspect from './Inspect';
 import Quotes from './Quotes';
 import Engine from './Engine';
 import Orders from './Orders';
@@ -31,11 +32,12 @@ const recheck=location.pathname==='/recheck';
 const review=location.pathname==='/review';
 const batch=location.pathname==='/batch';
 const orders=location.pathname==='/orders';
+const inspect=location.pathname==='/inspect';
 const quotes=location.pathname==='/quotes';
 const engine=location.pathname==='/engine';
 const project=location.pathname==='/project';
-const showDemo=active&&!quotes&&!engine&&!tour&&!orders&&!project&&!docs&&!batch&&!review&&!recheck&&!home;
-const title=quotes?tr('교환과 상환 비교','Swap and redemption'):engine?'NXTN Engine':project?tr('프로젝트 소개','Project overview'):
+const showDemo=active&&!inspect&&!quotes&&!engine&&!tour&&!orders&&!project&&!docs&&!batch&&!review&&!recheck&&!home;
+const title=inspect?tr('풀 견적과 교환 기록','Pool quotes and swaps'):quotes?tr('교환과 상환 비교','Swap and redemption'):engine?'NXTN Engine':project?tr('프로젝트 소개','Project overview'):
  orders?tr('주문 일괄 대조','Compare orders'):batch?tr('전송 중복 확인','Compare records'):
  review?tr('원주문 대조','Compare an order'):recheck?tr('기록 다시 확인','Recheck a record'):
  docs?tr('기술 안내','Technical guide'):home?'Receipts':active?.[1]??tr('전송 확인','Transfer review');
@@ -53,7 +55,7 @@ function Project(){
   <div className="nx-kicker">{tr('프로젝트 소개','Project overview')}</div>
   <h1>NEXTON V2 <span>/ NXTN</span></h1>
   <p>{tr('NXTN 엔진은 BSC의 같은 블록에서 세 풀의 교환 견적을 비교하고, 대기가 필요한 표준 상환 기준을 별도로 보여 줍니다. 첫 적용 제품인 NEXTON V2에서는 비용을 가정해 결과를 살펴보고, 전송 후에는 Receipts로 원주문과 공개 기록을 대조할 수 있습니다.','NXTN Engine compares three swap pools at a common BSC block and separately displays a delayed redemption reference. NEXTON V2 is our first application. Explore cost scenarios, then use Receipts to compare an order with a public transfer record.')}</p>
-  <div className="nx-bactions"><a href={'/quotes'+lang}>{tr('교환과 상환 비교','Swap and redemption')} →</a><a href={'/engine'+lang}>{tr('NXTN 엔진 · 견적 비교','NXTN Engine · Compare quotes')} →</a><a href={'/bnb'+lang}>{tr('BNB 전송 예시 열기','Open a BNB example')} →</a><a href={'/orders'+lang}>{tr('주문 일괄 대조','Compare orders')} →</a></div>
+  <div className="nx-bactions"><a href={'/inspect'+lang}>{tr('저장 견적과 교환 기록','Saved quotes and swaps')} →</a><a href={'/quotes'+lang}>{tr('교환과 상환 비교','Swap and redemption')} →</a><a href={'/engine'+lang}>{tr('NXTN 엔진 · 견적 비교','NXTN Engine · Compare quotes')} →</a><a href={'/bnb'+lang}>{tr('BNB 전송 예시 열기','Open a BNB example')} →</a><a href={'/orders'+lang}>{tr('주문 일괄 대조','Compare orders')} →</a></div>
   <section id="token" aria-labelledby="token-heading">
    <h2 id="token-heading">{tr('NXTN을 보유해야 하나요?','Do I need NXTN?')}</h2>
    <p>{tr('NXTN은 BNB Smart Chain에서 대조할 수 있는 토큰입니다. Receipts를 쓰기 위해 NXTN을 사거나 보유하거나 예치할 필요가 없습니다.','NXTN is a token you can check on BNB Smart Chain. You can use Receipts without buying, holding or depositing NXTN.')}</p>
@@ -76,7 +78,7 @@ function Landing(){
  <div className="nx-kicker">Receipts &nbsp; / &nbsp; {tr('읽기 전용','Read only')}</div>
  <h1>{tr('원주문과 전송 기록이 일치하나요?','Does the transfer match the order?')}</h1>
  <p>{tr('Receipts는 NEXTON V2의 전송 대조 도구입니다. 네트워크를 선택하고 공개 예시나 거래 해시로 수취 주소와 금액을 확인하세요.','Receipts is the transfer checker in NEXTON V2. Choose a network and check a recipient and amount using a public example or a transaction hash.')}</p>
- <section className="nx-study"><div className="nx-kicker">NXTN ENGINE　/　BSC</div><h2>{tr('교환과 상환을 비교하세요','Compare swaps and redemption')}</h2><p>{tr('저장한 표본으로 시작하거나 직접 BSC를 조회해 세 풀의 견적과 Lista 상환 환산값을 확인하세요.','Start with an archived sample or request three pool quotes and a Lista conversion at a recent BSC block.')}</p><a href={'/quotes'+lang}>{tr('NXTN 엔진 열기','Open NXTN Engine')} →</a></section>
+ <section className="nx-study"><div className="nx-kicker">NXTN ENGINE　/　BSC</div><h2>{tr('교환과 상환을 비교하세요','Compare swaps and redemption')}</h2><p>{tr('저장한 표본으로 시작하거나 직접 BSC를 조회해 세 풀의 견적과 Lista 상환 환산값을 확인하세요.','Start with an archived sample or request three pool quotes and a Lista conversion at a recent BSC block.')}</p><a href={'/quotes'+lang}>{tr('NXTN 엔진 열기','Open NXTN Engine')} →</a>　<a href={'/inspect'+lang}>{tr('과거 견적과 교환 기록','Historical quotes and swaps')} →</a></section>
  <div className="nx-access">{tr('NXTN 보유, 지갑 연결, 서명이 필요 없습니다.','No NXTN, wallet connection or signature required.')} <a href={'/project'+lang}>{tr('NXTN 안내','About NXTN')} →</a></div>
  <div className="nx-cards">{choices.map(([n,name,assets,id,test])=><a href={toNetwork(n)} key={n}>
  <div className="nx-row"><b>{name}</b><span aria-hidden>↗</span></div>
@@ -132,6 +134,6 @@ function Docs(){
  <p><a href="https://github.com/minikwave/nxtn-receipts">GitHub</a> &nbsp; · &nbsp; <a href="/research/compare">Arbitrum · DuneSQL</a></p>
  <a href={'/'+lang}>← NEXTON V2</a></main>
 }
-function App(){return <><Header/>{tour&&active?<Walkthrough ko={ko} network={network}/>:home?<Landing/>:quotes?<Quotes ko={ko}/>:engine?<Engine ko={ko}/>:project?<Project/>:orders?<Orders ko={ko}/>:batch?<Batch ko={ko}/>:(review||recheck)?<Recheck ko={ko} review={review}/>:docs?<Docs/>:<ReceiptCheck standalone ko={ko} network={active?.[0]} portable/>}
+function App(){return <><Header/>{tour&&active?<Walkthrough ko={ko} network={network}/>:home?<Landing/>:inspect?<Inspect ko={ko}/>:quotes?<Quotes ko={ko}/>:engine?<Engine ko={ko}/>:project?<Project/>:orders?<Orders ko={ko}/>:batch?<Batch ko={ko}/>:(review||recheck)?<Recheck ko={ko} review={review}/>:docs?<Docs/>:<ReceiptCheck standalone ko={ko} network={active?.[0]} portable/>}
  <footer className="nx-bottom"><a href={'/quotes'+lang}>NXTN Engine</a> &nbsp; · &nbsp; <a href={'/project'+lang}>NEXTON V2 / NXTN</a> &nbsp; · &nbsp; Receipts &nbsp; / &nbsp; <a href="/research/">Arbitrum research</a></footer></>}
 createRoot(document.getElementById('root')!).render(<App/>);

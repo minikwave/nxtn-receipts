@@ -1,0 +1,54 @@
+.nx-home.i26{max-width:870px;padding-top:30px;font-variant-numeric:tabular-nums}
+.i26 h1{font-size:clamp(29px,4vw,44px);text-wrap:balance;line-height:1.25}
+.i26 h2{font-size:21px;line-height:1.35;letter-spacing:-.03em;margin:0}
+.i26 p{font-size:15px;line-height:1.7;color:#c1d5ed;margin:10px 0}
+.i26 button,.i26 select,.i26 input,.i26 .i-load{cursor:pointer;min-height:46px;border-radius:11px;background:#10254a;color:#f3faff;border:1px solid #54749b;font:inherit;font-weight:650;font-size:15px;padding:10px 12px;min-width:0}
+.i26 label{font-size:14px;font-weight:650;color:#d6e5fd}
+.i26 select,.i26 input{display:block;width:100%;margin-top:6px;font-weight:550;background:#0a1935;font-size:16px}
+.i26 input{cursor:text}.i26 input[aria-invalid="true"]{border-color:#ffc488}
+.i26 :focus-visible,.i26 .i-load:focus-within{outline:3px solid #91ead9;outline-offset:3px}
+.i26 button:not(:disabled):hover,.i26 .i-load:hover{border-color:#9ab4ff}
+.i26 .i-menu{display:flex;gap:8px;padding:5px;background:#06132b;border-radius:15px;margin:20px 0 14px}
+.i26 .i-menu button{border-color:transparent;background:transparent;flex:1;color:#bbd0ef;font-size:16px}
+.i26 .i-menu button[aria-pressed=true],.i26 button.i-save{background:#b1c1ff;color:#071735}
+.i26 .i-sizes button[aria-pressed=true]{background:#344e91;color:#f8fbff;border-color:#b2c6ff}
+.i26 .i-panel{border-radius:18px;border:1px solid #35547d;padding:22px;background:linear-gradient(146deg,#152e55,#0f2446);margin:14px 0}
+.i26 .i-push{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;font-size:14px}
+.i26 .i-push span,.i26 small,.i26 p span{font-size:13px;color:#bfd4f2}
+.i26 .i-sizes{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px}
+.i26 .i-sizes>*{flex:1;text-align:center}
+.i26 .i-grid,.i26 .i-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 11px}
+.i26 .i-options{margin-bottom:17px}
+.i26 article{background:#091d3c;padding:16px;border:1px solid #425e84;border-radius:14px}
+.i26 article.i-winner{background:#0a343f;border-color:#60d6c4}
+.i26 article strong{display:block;letter-spacing:-.025em;font-size:clamp(20px,3.1vw,27px);line-height:1.4;margin-top:6px}
+.i26 .i-raw strong{font-size:clamp(16px,2.6vw,21px)}.i26 .i-raw b{font-size:14px}
+.i26 .i-label,.i26 .i-ok{color:#89efd3;font-weight:650}
+.i26 .i-low{color:#ffd499}
+.i26 .i-spread{color:#e5f0ff;line-height:1.6}.i26 .i-spread b{font-size:17px;display:inline-block}
+.i26 .i-threshold{display:flex;gap:9px;align-items:end;border-top:1px solid #385374;padding-top:14px;margin:17px 0 8px}
+.i26 .i-threshold label{flex:1;min-width:0}.i26 .i-threshold button{flex:none}
+.i26 .i-ladder{margin-top:12px;display:grid;gap:6px}
+.i26 .i-ladder button{display:grid;grid-template-columns:120px auto 172px;gap:9px;align-items:center;text-align:left;font-size:14px}
+.i26 .i-ladder button span:last-child{text-align:right}.i26 .i-ladder button[aria-pressed=true]{border-color:#8eaaff;background:#223b69}
+.i26 .i-track{border-radius:8px;background:#081832;height:10px;overflow:hidden}
+.i26 .i-track i{display:block;height:100%;background:#91aeff;border-radius:8px}.i26 .i-track i.b{background:#67dec4}
+.i26 .i-model{display:flex;justify-content:space-between;gap:5px 15px;flex-wrap:wrap;padding:13px 0;border-top:1px solid #405b81}
+.i26 .i-model b{font-size:16px}.i26 details{border-top:1px solid #405b81;padding:14px 0 0;margin-top:12px}
+.i26 summary{cursor:pointer;font-weight:650}.i26 .i-event{margin-top:10px;padding:12px;background:#0b1e3e;border-radius:11px}
+.i26 code{display:block;overflow-wrap:anywhere;margin:5px 0;color:#dae9ff;font-size:14px}
+.i26 .i-load{display:block;position:relative;overflow:hidden}.i26 .i-load input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0}
+.i26 button:disabled{opacity:.5;cursor:default}.i26 .i-panel>p:last-child{margin-bottom:0}
+@media(max-width:650px){
+.nx-home.i26{padding-top:20px;padding-inline:15px}
+.i26 .i-panel{padding:16px 13px}
+.i26 .i-grid,.i26 .i-options{grid-template-columns:1fr;gap:8px;margin:12px 0}
+.i26 .i-menu{margin:14px 0 10px}
+.i26 article{padding:12px}.i26 article strong{font-size:22px}.i26 .i-raw strong{font-size:17px}
+.i26 h2{font-size:18px}.i26 p{font-size:14px}.i26 .i-sizes{gap:6px}
+.i26 .i-menu button,.i26 button,.i26 .i-load{font-size:14px;padding:10px 6px}
+.i26 .i-ladder button{grid-template-columns:auto auto;gap:5px 2px;padding:11px 9px;font-size:13px}.i26 .i-track{grid-area:2/1/3/3;height:7px}
+.i26 .i-model{font-size:14px}.i26 .i-model b{font-size:15px}
+.i26 .i-threshold{gap:6px}.i26 .i-threshold button{padding:10px 8px}
+.i26 .i-raw b{font-size:13px}.i26 .i-push span,.i26 small{font-size:12px}
+}

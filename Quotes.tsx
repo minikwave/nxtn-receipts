@@ -105,6 +105,7 @@ export default function Quotes({ko,archiveOnly=false}:{ko:boolean,archiveOnly?:b
     <p>Lista · {fmt(BigInt(s.rate))} BNB<br/><code>{manager}</code></p>
    </details>
    <div className="q-line"><button onClick={download} disabled={!result}>{t('비교 JSON 저장','Save quote JSON')}</button>
+   {!archiveOnly&&<a href={'/inspect'+(ko?'?lang=ko':'')}>{t('풀별 견적과 교환 기록','Compare pools and swaps')} →</a>}
    {!archiveOnly&&<a href={'/engine'+(ko?'?lang=ko':'')}>{t('과거 두 풀 비교','Two-pool archive')} →</a>}</div>
   </>}
   </main>
