@@ -101,3 +101,36 @@ test('New read still disagrees when one microsecond actually changed',async t=>{
  await assert.rejects(verifyTransfer(JSON.stringify(shifted)),/CHANGED/);
  assert.equal(calls.length,8);
 });
+
+const arbPair=['arb1.arbitrum.io/rpc','arb-mainnet.g.alchemy.com/public'];
+const arbPrior=[arbPair[0],'arbitrum.drpc.org'];
+for(const f of fixtures.filter(x=>x.order.chain===42161)) {
+ test('Arbitrum legacy '+f.order.asset+' handoffs are rechecked at the current pair only',async t=>{
+  const calls=pair(t,f);
+  const file=JSON.stringify({...live(f),sources:arbPrior});
+  assert.deepEqual(readTransfer(file).record.sources,arbPrior);
+  assert.deepEqual(readTransfer(JSON.stringify(demo(f))).record.sources,demo(f).sources);
+  assert.equal(calls.length,0);
+  const fresh=await verifyTransfer(file);
+  assert.deepEqual(fresh.sources,arbPair);
+  assert.equal(fresh.kind,f.order.asset==='WPCI'?'LOCKUP_OUTFLOW':'TRANSFER');
+  assert.equal(fresh.attribution,'UNATTRIBUTED');
+  assert.equal(calls.length,8);
+  assert.deepEqual(new Set(calls.map(r=>r[0])),new Set(arbPair.map(url=>'https://'+url)));
+ });
+}
+test('Arbitrum source metadata must match a complete ordered pair and network',async t=>{
+ const f=fixtures.find(x=>x.order.chain===42161);
+ const calls=pair(t,f);
+ for(const sources of [[...arbPrior].reverse(),[arbPrior[0],'arb-mainnet.g.alchemy.com'],[arbPrior[0],arbPrior[1]+'/'],[arbPrior[0],'arbitrum-one-rpc.publicnode.com']]) {
+  await assert.rejects(verifyTransfer(JSON.stringify({...live(f),sources})));
+ }
+ assert.throws(()=>readTransfer(JSON.stringify({...live(fixtures.find(x=>x.order.chain===421614)),sources:arbPrior})));
+ assert.equal(calls.length,0);
+});
+for(const mode of ['missing','envelope'])test('Arbitrum old file still held on '+mode,async t=>{
+ const f=fixtures.find(x=>x.order.asset==='WPCI');
+ const calls=pair(t,f,mode);
+ await assert.rejects(verifyTransfer(JSON.stringify({...live(f),sources:arbPrior})),mode==='missing'?/RPC/:/DISAGREEMENT/);
+ assert.deepEqual(new Set(calls.map(r=>r[0])),new Set(arbPair.map(url=>'https://'+url)));
+});

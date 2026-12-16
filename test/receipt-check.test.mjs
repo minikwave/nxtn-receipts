@@ -64,7 +64,7 @@ test('RPC read allowlist, missing second source, invalid hash and bad block memb
  t.mock.method(globalThis,'fetch',async (url,opts)=>{
   const {method}=JSON.parse(opts.body);calls.push(method);
   const result={eth_chainId:s.chainId,eth_getTransactionReceipt:s.receipt,eth_getTransactionByHash:s.transaction,eth_getBlockByNumber:{...s.block,transactions:mode==='bad'?[]:[hash]}}[method];
-  if(mode==='missing' && url.includes('drpc'))throw Error();
+  if(mode==='missing' && url==='https://arb-mainnet.g.alchemy.com/public')throw Error();
   return Response.json({id:1,jsonrpc:'2.0',result});
  });
  await assert.rejects(check({...o,hash:'no'}));assert.equal(calls.length,0);

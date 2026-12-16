@@ -65,10 +65,12 @@ export function readTransfer(raw:string):Pending{
     const sample=replayExample(order);
     ensure(sameEvent(r,sample) && r.observedUTC===sample.observedUTC && sample.sources.every((v,i)=>v===r.sources[i]));
   }else {
-    // The first public version used PublicNode for OP Sepolia. Accept its metadata
-    // for existing handoffs only. Rechecks use the current network configuration.
-    const previous=net.id===11155420 && r.sources[0]==='sepolia.optimism.io' &&
-      r.sources[1]==='optimism-sepolia-rpc.publicnode.com';
+    // Prior source labels are accepted only as historical metadata.
+    // All fresh reads use the current pair configured for the network.
+    const previous=(net.id===11155420 && r.sources[0]==='sepolia.optimism.io' &&
+      r.sources[1]==='optimism-sepolia-rpc.publicnode.com') ||
+      (net.id===42161 && r.sources[0]==='arb1.arbitrum.io/rpc' &&
+      r.sources[1]==='arbitrum.drpc.org');
     ensure(previous || net.urls.every((v,i)=>v===r.sources[i]));
   }
   return {record:r,order};

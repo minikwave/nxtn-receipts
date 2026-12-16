@@ -11,7 +11,7 @@ export const networks: Network[] = [
    urls:['bsc-dataseed.bnbchain.org','bsc-dataseed1.bnbchain.org'],
    token:{symbol:'NXTN',address:'0xd415fae36719507a9d5fc6b58e992c4fa26d0889',decimals:18}},
   {id:42161,name:'Arbitrum One',native:'ETH',test:false,explorer:'arbiscan.io',
-   urls:['arb1.arbitrum.io/rpc','arbitrum.drpc.org'],token:usdc('0xaf88d065e77c8cc2239327c5edb3a432268e5831')},
+   urls:['arb1.arbitrum.io/rpc','arb-mainnet.g.alchemy.com/public'],token:usdc('0xaf88d065e77c8cc2239327c5edb3a432268e5831')},
   {id:8453,name:'Base',native:'ETH',test:false,explorer:'basescan.org',
    urls:['mainnet.base.org','base-rpc.publicnode.com'],token:usdc('0x833589fcd6edb6e08f4c7c32d4f71b54bda02913')},
   {id:10,name:'OP Mainnet',native:'ETH',test:false,explorer:'optimistic.etherscan.io',

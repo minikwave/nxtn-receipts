@@ -79,7 +79,7 @@ test('only hash goes to the two fixed sources and malformed input stays local',a
   t.mock.method(globalThis,'fetch',async (url,opts)=>{
     const {method}=JSON.parse(opts.body);calls.push(url);
     assert.ok(!opts.body.includes(owner)&&!opts.body.includes(order.ref)&&!opts.body.includes('1.1'));
-    if(failed&&url.includes('drpc'))throw Error();
+    if(failed&&url==='https://arb-mainnet.g.alchemy.com/public')throw Error();
     const result={eth_chainId:s.chainId,eth_getTransactionReceipt:s.receipt,eth_getTransactionByHash:s.transaction,eth_getBlockByNumber:{...s.block,transactions:[hash]}}[method];
     return Response.json({id:1,jsonrpc:'2.0',result});
   });
@@ -87,6 +87,6 @@ test('only hash goes to the two fixed sources and malformed input stays local',a
     await assert.rejects(checkSwap({...order,...change}));
   }
   assert.equal(calls.length,0);await checkSwap(order);
-  assert.equal(calls.length,8);assert.equal(new Set(calls).size,2);
+  assert.equal(calls.length,8);assert.deepEqual([...new Set(calls)].sort(),['https://arb-mainnet.g.alchemy.com/public','https://arb1.arbitrum.io/rpc']);
   failed=true;await assert.rejects(checkSwap(order),/RPC/);
 });

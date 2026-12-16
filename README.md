@@ -43,6 +43,8 @@ The input is limited to a single 16 KiB record. The checker rejects unexpected f
 
 ## Arbitrum data
 
+On Arbitrum One, live checks send the public hash to [Arbitrum](https://docs.arbitrum.io/chain-info) and [Alchemy’s public endpoint](https://www.alchemy.com/rpc/arbitrum). An older export may still name dRPC. Its original source labels stay on the file. Fresh checks use only the displayed pair. If either source is unavailable, keep the case open and retry later. No transfer or swap is initiated.
+
 [Compare a Dune export](https://nexton-receipts-staging.up.railway.app/research/compare) with a fixed pool sample. The third SQL query produces one row per transaction. Control.csv is a local reference, not a hosted result. The browser compares hashes, senders, liquidity events, direction and raw units. Uploaded rows remain on the device.
 
 ## Independent order review

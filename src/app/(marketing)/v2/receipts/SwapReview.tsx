@@ -2,10 +2,12 @@
 
 import {useState} from 'react';
 import type {FormEvent} from 'react';
+import {networks} from '@/lib/v2/receipt-check';
 import {checkSwap} from '@/lib/v2/wpci-review';
 import {bindPaperFile} from '@/lib/v2/paper-file';
 import ui from './check.module.css';
 
+const sources=networks.find(n=>n.id===42161)!.urls;
 const example={
   hash:'0x46d26cf8114291369c7744a8ca72025972bc89a55199bb578c4c0ca4904fb1ff',
   recipient:'0x4b11a2229ca5801b3d333fd0fdabefe003e567b9',input:'1600',
@@ -77,7 +79,7 @@ export default function SwapReview({ko,back}:{ko:boolean;back:()=>void}){
             <label>{tr('비교할 투입량','Input to compare')} ({src})<input name="input" inputMode="decimal" required maxLength={90} defaultValue={demo&&src==='WPCI'?example.input:''}/></label>
             <label>{tr('기대 수취량 · 선택','Quote · optional')} ({dst})<input name="quote" maxLength={90} inputMode="decimal"/></label>
           </div>
-          <small>{tr('조회 시 공개 해시와 접속 정보가 아래 두 곳에 전달됩니다. 별칭과 수량은 브라우저에만 남습니다. 개인정보나 비밀키는 입력하지 마세요.','Both sources receive the public hash and connection metadata. Alias and amounts stay local. Never enter private keys or personal details.')}<br/>arb1.arbitrum.io / arbitrum.drpc.org</small>
+          <small>{tr('조회 시 공개 해시와 접속 정보가 아래 두 곳에 전달됩니다. 별칭과 수량은 브라우저에만 남습니다. 개인정보나 비밀키는 입력하지 마세요.','Both sources receive the public hash and connection metadata. Alias and amounts stay local. Never enter private keys or personal details.')}<br/>{sources.join(' / ')}</small>
           <button type="submit">{busy?tr('대조 중…','Checking…'):tr('두 곳에서 대조하기','Compare both sources')}</button>
         </fieldset>
       </form>

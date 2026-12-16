@@ -22,7 +22,7 @@ for(const [name,{body}] of routes)hash.update(name).update(body);
 export const release=hash.digest('hex').slice(0,16);
 const origins = ['bsc-dataseed.bnbchain.org','bsc-dataseed1.bnbchain.org',
 'bsc-testnet-dataseed.bnbchain.org','bsc-testnet-rpc.publicnode.com',
-'arb1.arbitrum.io','arbitrum.drpc.org','sepolia-rollup.arbitrum.io','arbitrum-sepolia-rpc.publicnode.com',
+'arb1.arbitrum.io','arb-mainnet.g.alchemy.com/public','sepolia-rollup.arbitrum.io','arbitrum-sepolia-rpc.publicnode.com',
 'mainnet.base.org','base-rpc.publicnode.com','sepolia.base.org','base-sepolia-rpc.publicnode.com',
 'mainnet.optimism.io','optimism.drpc.org','sepolia.optimism.io','optimism-sepolia.drpc.org'].map(h=>'https://'+h).join(' ');
 export function serve(){

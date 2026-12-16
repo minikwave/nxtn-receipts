@@ -31,3 +31,19 @@ test('local comparison blocks connections and the directory image is a 400px PNG
  assert.equal(buf.readUInt32BE(16),400);assert.equal(buf.readUInt32BE(20),400);
  assert.equal((await (await fetch(root+'/health')).json()).version,'2.4');
 });
+
+test('Arbitrum One live pages use the public Alchemy path and offline pages remain offline',async t=>{
+ const app=serve();await new Promise(r=>app.listen(0,'127.0.0.1',r));t.after(()=>app.close());
+ const base='http://127.0.0.1:'+app.address().port;
+ for(const path of ['/arbitrum','/review','/recheck','/batch','/arbitrum/walkthrough','/research/compare']){
+  const r=await fetch(base+path);
+  const rule=r.headers.get('content-security-policy').match(/connect-src ([^;]*);/)[1];
+  if(['/arbitrum','/review','/recheck'].includes(path)){
+   const sources=rule.split(' ');
+   assert.deepEqual(sources.filter(h=>h.includes('alchemy.com')),['https://arb-mainnet.g.alchemy.com/public']);
+   assert.ok(sources.includes('https://arb1.arbitrum.io'));
+   assert.ok(!sources.includes('https://arbitrum.drpc.org'));
+   assert.ok(sources.includes('https://optimism.drpc.org'));
+  }else assert.equal(rule,"'none'");
+ }
+});
