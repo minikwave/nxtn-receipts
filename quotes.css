@@ -1,0 +1,33 @@
+.nx-home.q25{max-width:830px;padding-top:32px}.q25 h1{font-size:clamp(27px,4.5vw,43px);margin:13px 0}.q25 h2{font-size:20px;letter-spacing:-.025em;line-height:1.3;margin:0}.q25 p{font-size:15px;line-height:1.6;margin:9px 0 16px}.q25 .q-label{color:#bcd1ec;font-size:13px;letter-spacing:.1em}.q-label b{color:#80e4cf}
+.q-between,.q-line,.q-info,.q-fast{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.q-between{justify-content:space-between}.q-line{gap:12px}.q-fast{gap:6px}.q25 .q-controls,.q25 .q-result,.q25 .q-redeem,.q25 .q-detail{padding:20px 22px;background:#11294a;border:1px solid #345378;border-radius:18px;margin:14px 0}
+.q25 label{font-size:14px;font-weight:650}.q25 button,.q25 select,.q25 input{font:inherit;min-height:45px;font-size:15px;border:1px solid #59779d;border-radius:11px;background:#122b4e;color:var(--nx-ink);font-weight:650;padding:10px 14px;cursor:pointer;box-sizing:border-box;max-width:100%}
+.q25 .q-primary,.q25 .q-fast button[aria-pressed=true]{background:#a7bcff;border-color:#a7bcff;color:#091938}
+.q25 .q-primary:hover{background:#c5d3ff}.q25 .q-reset{color:var(--nx-observed);border:0;background:transparent;padding:0 3px;font-size:14px}
+.q25 :focus-visible{outline:3px solid #75e1d2;outline-offset:3px}
+.q25 select{flex:1;min-width:165px;background:#0c2040;font-size:17px}
+.q25 .q-consent,.q25 .q-info{font-size:13px;color:#c0d2e6;margin:13px 0}.q25 .q-info{margin:22px 0 6px}
+.q-info span:first-child,.q-result .q-between b,.q-redeem .q-between b{border-radius:8px;padding:4px 10px;font-size:13px;background:#253967;color:#ccdaff}
+.q-result .q-between b{background:#124548;color:#91f3d9}
+.q25 .q-result{margin-top:9px;background:linear-gradient(145deg,#152f58,#102a43)}
+.q-summary{color:#d6e6f9;margin:14px 0 8px;font-size:14px}
+.q-summary strong{font-size:22px;color:#fff;margin-left:6px;display:inline-block}
+.q-pool{margin:8px 0;background:#0d2140;border:1px solid #3b5779;border-radius:13px;display:grid;grid-template-columns:1fr auto;align-items:center;padding:14px 16px;gap:3px 10px}
+.q-pool.q-lead{background:#0a303e;border-color:#5fc5b4}
+.q-dot{display:inline-block;width:10px;height:10px;background:#79adff;border-radius:50%;margin-right:8px}.q-dot.P05{background:#76dfda}.q-dot.U1{background:#fb99d3}
+.q-value,.q-fee{font-size:14px;color:#bdd0e7;font-variant-numeric:tabular-nums}
+.q-pool small{font-size:13px;color:#b8cfea;grid-column:1/-1}
+.q-value strong,.q-redeem strong{font-size:21px;color:#f3faff;font-weight:700;font-variant-numeric:tabular-nums}
+.q-value .q-warn,.q-pool .q-warn{color:#ffdbac}.q-lead small{color:#9af0dd}
+.q-redeem .q-between{margin-bottom:12px}.q-redeem .q-between b{background:#473d30;color:#ffe1ad}
+.q25 section p,.q25 details p,.q25 .q-redeem a{font-size:14px;margin:10px 0 0}.q25 .q-redeem a{display:inline-block}
+.q25 .q-detail{background:#102344;margin:10px 0}.q25 summary{cursor:pointer;font-weight:650}.q25 code{font-size:13px;display:block;overflow-wrap:anywhere}
+.q-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:14px 0}
+.q25 input{display:block;width:100%;font-size:16px;margin-top:5px;cursor:text}
+.q25 input[type=range]{cursor:pointer;padding:0;accent-color:#90aafe}
+.q25 .q-hold,.q25 .q-status{border-radius:12px;background:#483830;color:#ffe2bd;padding:14px;margin:14px 0}.q25 .q-status{color:#d5e8ff;background:#18365c}
+.q25 button[disabled]{opacity:.5;cursor:not-allowed}.q25>.q-line{margin:16px 0}.q25>.q-line a{font-size:14px}
+@media(max-width:610px){
+.nx-home.q25{padding-top:22px}.q25 .q-controls,.q25 .q-result,.q25 .q-redeem,.q25 .q-detail{padding:13px 14px}.q25 .q-controls{padding-top:6px}
+.q25 .q-primary{flex:auto}.q25 select,.q25 .q-fast{min-width:100%}.q-fast button{flex:1;padding:9px;min-height:42px}
+.q25 .q-pool{grid-template-columns:1fr;padding:11px 13px}.q25 .q-summary strong{font-size:20px;margin-left:0}.q25 .q-info{gap:6px}.q25 .q-inputs{grid-template-columns:1fr}
+.q25 h2{font-size:18px}.q25 p{font-size:14px}.q25 .q-label{font-size:11px}.q25 .q-line{gap:8px}.q25 .q-consent{margin:10px 0}.q25 .q-value strong{font-size:20px}}

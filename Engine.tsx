@@ -39,6 +39,7 @@ export default function Engine({ko,standalone=false}:{ko:boolean,standalone?:boo
   <div className="en-meta"><span>NXTN ENGINE　/　BSC 56</span><span>{t('저장된 블록 · 읽기 전용','Archived blocks · Read only')}</span></div>
   <h1>{t('두 풀의 교환 견적 비교','Compare two pool quotes')}</h1>
   <p>{t('같은 시점에 같은 수량의 slisBNB를 WBNB로 교환하는 두 경로입니다. 과거 조회 결과를 이 기기에서 다시 계산합니다.','Compare identical slisBNB inputs for WBNB at the same historical block. All calculations run on this device.')}</p>
+  {!standalone&&<a href={'/quotes'+(ko?'?lang=ko':'')}>{t('최근 블록과 표준 상환 비교','Compare recent quotes and redemption')} →</a>}
   <div className="en-form">
     <label>{t('BSC 블록','BSC block')}<select value={p.a.height} onChange={e=>{const n=Number(e.target.value);const idx=samples.findIndex(z=>z.a.height===n&&z.a.amount===p.a.amount);change(idx>=0?idx:samples.findIndex(z=>z.a.height===n))}}>
       {heights.map(n=><option key={n} value={n}>#{n}</option>)}</select></label>

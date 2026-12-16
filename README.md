@@ -1,8 +1,14 @@
 # NEXTON V2 / NXTN
 
-## 2.5 · Local review build
+## 2.6 · Quote review
 
-Open `/engine?lang=ko` or `/engine` after building. NXTN Engine compares two PancakeSwap V3 pools with the same slisBNB input and WBNB output. NEXTON V2 combines this archive with the separate Receipts checker. Use the engine without a wallet. Only the exact historical pairs in the build can be replayed. The browser performs no RPC on this page. Default gas values exclude gas. A change to the B scenario is an additional hypothetical decline. All outputs exclude execution and custody. The live links below point to the existing public service, which may run a previous release.
+Open `/quotes` or `/quotes?lang=ko`. The initial display is an archived BSC sample. Selecting a size never sends a request. An explicit lookup calls PublicNode and Nodeflare from the browser and discloses the public input size and network metadata. No account, transfer or private order is included. The route checks BSC, pins a common recent block, checks the pool mapping and direction, compares both endpoints and checks the block again. It rejects disagreement and stale observations. Block depth is a sampling rule, not a finality guarantee.
+
+PancakeSwap V3 and Uniswap V3 results that hit the lower price boundary are omitted. Optional gas and downside assumptions are local to this view. The Lista conversion is a separate reference and does not guarantee withdrawal amount, timing or fees. Downloads are review records only. The pre-existing two-pool archive at `/engine` stays offline.
+
+## 2.5 · Archive and transfer review
+
+Open `/engine?lang=ko` or `/engine` after building. NXTN Engine compares two PancakeSwap V3 pools with the same slisBNB input and WBNB output. NEXTON V2 combines this archive with the separate Receipts checker. Use the engine without a wallet. Only the exact historical pairs in the build can be replayed. The browser performs no RPC on this page. Default gas values exclude gas. A change to the B scenario is an additional hypothetical decline. All outputs exclude execution and custody. 
 
 The team operates independently of PayChain. A read-only ecosystem integration is planned. No shared users, usage or TVL are claimed. The separate adapter experiment is not enabled in this product.
 
