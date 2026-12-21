@@ -113,3 +113,35 @@ In the order form, enter the details from the original ledger and the separately
 File selection in this view becomes available after the format check. On a mismatch, the comparison hides the file's transaction details and offers a shortcut back to the field to review. Confirm it against the independent source. Do not change an order just to match a file. Edits clear the previous network result and its download. An explicit click is still required for a network request.
 
 A fresh network-only observation can refer to a test, a public example, issuance or a designated lockup outflow. Those exclusions remain visible in the result. No feature authenticates an independent source, verifies a prior credit or approves a payment.
+
+### Check prior entries in /orders
+
+Match the chain, transaction hash and event position first. PRIOR_MULTIPLE counts multiple ledger rows for a single event. PRIOR_RECIPIENT, PRIOR_ASSET and PRIOR_QUANTITY compare each previous entry to the current order. Amounts use exact integer units within one asset. The original hold and reason priority remain in place. A different position is a separate event.
+
+Expand an order to see the source CSV lines. The separate repeated-history list spans the full CSV, including unlinked entries. Repetition does not establish a double credit. Compare the original records independently. JSON includes only aggregate data. priorCheckCounts counts matching orders for each check, with overlap. priorConflictingEvents is a subset of priorRepeatedEvents, both counted by event.
+
+### Repeated orders and ledger coverage in /orders
+
+Different CHECK rows may point to one event. REUSED stays on every row even if their details agree. REUSE_ASSET, REUSE_RECIPIENT and REUSE_QUANTITY identify other CHECK rows that disagree. These comparisons work even if no file covers that event. Counts include both sides of a mismatch and can overlap. Amounts are compared only within the same asset.
+
+Expand the ledger comparison to check each file against the PRIOR rows for the same chain, transaction and position, even when there is no CHECK for that event. File numbers follow the selection. CSV line numbers include the header. Repeated files are reported individually, including conflicts and exclusions. Different positions stay separate. Missing files leave the corresponding prior events unverified. A prior-only file is never evidence for an order at another position. Never use these checks to authorize a payment.
+
+The aggregate counts remain independent of order filters. counts covers primary reasons only. flagCounts includes all order flags, including secondary reasons. reuseCheckCounts counts orders by difference. In priorEvidence, withFile and withoutFile partition priorDistinct by event. priorOnlyFiles and unlinkedFiles partition withoutOrder by file. The differingFiles, conflictingFiles, repeatedFiles and excludedFiles totals use files linked to prior entries and may overlap. No row or file numbers are exported.
+
+### All files in /orders
+
+Inspect every selected file before filtering orders. Block mismatches group the same chain and transaction across every event position. A difference in height, hash or UTC block time requires rechecking the whole transaction, including positions without an exact file. The linked CHECK and PRIOR lines in this group refer to the transaction only. They do not change prior coverage.
+
+Repeated event groups cover the same chain, transaction and position. Compare sender, recipient and asset, and compare integer amounts within each asset. File numbers and ledger lines stay on the device. The fileReview summary counts transactions with block discrepancies, files in those groups, repeated events, events with differing transfer details, conflicting files and excluded files. Categories can overlap. No price or conversion is inferred. These results cannot confirm settlement or authorize payment.
+
+## Local review 32 · /engine
+
+Loading a file temporarily pauses comparison. Changing either gas cost or the decline
+assumption returns to a local calculation on the current sample and discards any pending
+read. On a failed load, change an assumption, reset, or choose another file.
+If different net outputs would look identical at six decimals, the cards display both
+exact quantities. Quote arithmetic and the exported model are unchanged.
+Reopening accepts the app's compact and formatted exports, with up to 16 KiB per file.
+A repeated property or a numeric token that changes when parsed and re-serialized
+causes rejection. A successful replay verifies the stored calculation against the built-in
+catalog. It cannot verify receipt, execution or identity.

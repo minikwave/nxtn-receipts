@@ -11,7 +11,7 @@ function add(path,file){
   const mime=types[ext]+(ext==='png'?'':'; charset=utf-8');
   routes.set(path,{body,mime});
 }
-for(const page of ['/','/v2','/v2/receipts','/bnb','/arbitrum','/base','/optimism','/docs','/project','/review','/batch','/orders','/engine','/quotes','/inspect','/recheck','/base/walkthrough','/arbitrum/walkthrough','/bnb/walkthrough','/optimism/walkthrough']) add(page,'index.html');
+for(const page of ['/','/v2','/v2/receipts','/bnb','/arbitrum','/base','/optimism','/docs','/project','/review','/batch','/payout','/orders','/engine','/quotes','/inspect','/recheck','/base/walkthrough','/arbitrum/walkthrough','/bnb/walkthrough','/optimism/walkthrough']) add(page,'index.html');
 for(const f of ['nexton.png','nexton-400.png','web.js','web.css','research.js']) add('/'+f,f);
 add('/research/','research.html');
 add('/research/compare','compare.html');
@@ -44,7 +44,7 @@ export function serve(){
     res.writeHead(200,{'Content-Type':'application/json'});
     return res.end(JSON.stringify({product:'NEXTON',displayName:'NEXTON V2 / NXTN',tool:'Receipts',mode:'read-only',version:'2.7',inspect:'offline-replay',quotes:'opt-in-read-only',engine:'offline-replay',release}));
   }
-  if(['/bnb/','/base/','/arbitrum/','/optimism/','/docs/','/project/','/review/','/batch/','/orders/','/engine/','/quotes/','/inspect/','/recheck/','/research/compare/'].includes(path)){
+  if(['/bnb/','/base/','/arbitrum/','/optimism/','/docs/','/project/','/review/','/batch/','/payout/','/orders/','/engine/','/quotes/','/inspect/','/recheck/','/research/compare/'].includes(path)){
     const query=new URLSearchParams(req.url.slice(req.url.indexOf('?')+1));
     res.writeHead(308,{location:path.slice(0,-1)+(query.get('lang')==='ko'?'?lang=ko':'')});return res.end()
   }
@@ -65,7 +65,7 @@ export function serve(){
   const f=routes.get(path);
   if(!f){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('Not found')}
   if(f.mime.startsWith('text/html'))res.setHeader('Content-Security-Policy',
-    "default-src 'none'; script-src 'self'; connect-src "+((path==='/quotes')?"https://bsc-rpc.publicnode.com https://rpc.nodeflare.app/bnb/public/":(path==='/batch'||path==='/orders'||path==='/project'||path==='/engine'||path==='/inspect'||path.startsWith('/research/')||path.endsWith('/walkthrough'))?"'none'":origins)+
+    "default-src 'none'; script-src 'self'; connect-src "+((path==='/quotes')?"https://bsc-rpc.publicnode.com https://rpc.nodeflare.app/bnb/public/":(path==='/payout'||path==='/batch'||path==='/orders'||path==='/project'||path==='/engine'||path==='/inspect'||path.startsWith('/research/')||path.endsWith('/walkthrough'))?"'none'":origins)+
     "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'");
   res.writeHead(200,{'Content-Type':f.mime,'Content-Length':f.body.length});
   return res.end(req.method==='HEAD'?undefined:f.body);

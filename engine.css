@@ -42,3 +42,6 @@
 .en-status{background:#163955;color:#dbedff}
 @media(max-width:580px){.en24 .en-meta{font-size:11px}.en-meta span:last-child{font-size:11px}.nx-home.en24{padding-top:18px}.en-cards{grid-template-columns:1fr;gap:8px}.en-cards>div{padding:11px}.en-answer,.en-adjust,.en-source{padding:14px}.en24 select,.en24 input[type=text]{font-size:16px;padding:9px 6px}.en24 .en-form{gap:8px}.en24 .en-actions{gap:6px}.en24 button{padding:8px 10px}.en-stamp{font-size:12px}.en-cards small{display:block}.en24 h2{font-size:18px}.en-top{gap:6px}.en24 p{font-size:14px}.en-top strong{font-size:15px}}
 @media(max-width:370px){.en-form{grid-template-columns:1fr}.en-num{font-size:28px}}
+
+.en-num,.en-cards strong,.en-cards small{overflow-wrap:anywhere}
+.en-precise .en-num,.en-precise .en-cards strong{font-size:clamp(15px,3.8vw,22px);font-variant-numeric:tabular-nums}

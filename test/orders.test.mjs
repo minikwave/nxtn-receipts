@@ -392,3 +392,277 @@ test('one normalized UTC instant across two positions needs no block hold',()=>{
  for(const i of r.items)assert.deepEqual(i.notices,['OTHER_POSITION'])
  safe(r)
 })
+
+const history29=(...lines)=>{
+ const r=reconcile19(table(base.line,...lines),[base.raw]);safe(r);return r
+}
+const credit29=(e,changes={})=>renderOrder({...e.order,...changes},'PRIOR')
+test('identical prior entries are repeated with no conflict',()=>{
+ const r=history29(prior,prior)
+ assert.deepEqual(r.repeatedPrior,[{lines:[3,4],conflict:false,linked:true}])
+ assert.deepEqual(r.items[0].priorLines.PRIOR_MULTIPLE,[3,4])
+ assert.equal(r.items[0].action,'PRIOR')
+ assert.ok(matchesOrderFilter(r.items[0],'PRIOR_MULTIPLE'))
+})
+test('smallest six-decimal difference holds even with another exact match',()=>{
+ const r=history29(prior,credit29(base,{quantity:'1.000001'}))
+ assert.deepEqual(r.items[0].priorLines.PRIOR_QUANTITY,[4])
+ assert.ok(matchesOrderFilter(r.items[0],'PRIOR_QUANTITY'))
+ assert.equal(r.summary.priorConflictingEvents,1)
+ assert.deepEqual(r.items[0].flags,['PRIOR'])
+})
+test('recipient and quantity overlap without losing row numbers',()=>{
+ const r=history29(credit29(base,{recipient:address('2'),quantity:'2'}))
+ assert.deepEqual(r.items[0].priorLines.PRIOR_RECIPIENT,[3])
+ assert.ok(matchesOrderFilter(r.items[0],'PRIOR_RECIPIENT'))
+ assert.deepEqual(r.summary.priorCheckCounts,{PRIOR_MULTIPLE:0,PRIOR_QUANTITY:1,PRIOR_RECIPIENT:1,PRIOR_ASSET:0})
+})
+test('different assets do not produce a quantity warning',()=>{
+ const arb=example(42161),wpci=example(42161,'WPCI')
+ const r=reconcile19(table(arb.line,credit29(wpci,{quantity:'5'})),[arb.raw]);safe(r)
+ assert.ok(matchesOrderFilter(r.items[0],'PRIOR_ASSET'))
+ assert.deepEqual(r.items[0].priorLines.PRIOR_QUANTITY,[])
+})
+test('equivalent decimal padding, mixed case hash and address are normalized',()=>{
+ const r=history29(prior,credit29(base,{hash:upper(base.order.hash),recipient:upper(base.order.recipient),quantity:'1.000000'}))
+ assert.equal(r.summary.priorConflictingEvents,0)
+ assert.deepEqual(r.items[0].priorLines.PRIOR_MULTIPLE,[3,4])
+ assert.deepEqual(r.items[0].priorLines.PRIOR_RECIPIENT,[])
+})
+test('exact native comparison at one wei',()=>{
+ const r=reconcile19(table(eth.line,credit29(eth,{quantity:'1.000000000000000001'})),[eth.raw])
+ assert.deepEqual(r.items[0].priorLines.PRIOR_QUANTITY,[3]);safe(r)
+})
+test('unmatched history preserves separate conflicting group',()=>{
+ const r=history29(credit29(op),credit29(op,{recipient:address('9')}))
+ assert.deepEqual(r.repeatedPrior,[{lines:[3,4],conflict:true,linked:false}])
+ assert.equal(r.items[0].action,'REVIEW')
+})
+test('no aggregation across chains or positions',()=>{
+ const r=history29(prior,credit29(op),credit29(sub),credit29(eth))
+ assert.deepEqual(r.repeatedPrior,[])
+ assert.equal(r.items[0].priorLines.PRIOR_MULTIPLE.length,0)
+ assert.deepEqual(r.items[0].priorRelatedLines,[5,6])
+})
+test('prior conflict counted once for several checked orders',()=>{
+ const r=history29(base.line,prior,credit29(base,{quantity:'2'}))
+ assert.equal(r.summary.priorConflictingEvents,1)
+ assert.equal(r.summary.priorCheckCounts.PRIOR_QUANTITY,2)
+})
+test('summary excludes lines and values even with conflicts',()=>{
+ const r=history29(prior,credit29(base,{quantity:'33.23456'}))
+ assert.doesNotMatch(toJSON(r.summary),/lines|33\.23456|0x/i)
+ assert.doesNotMatch(toJSON(r),/33\.23456/)
+})
+test('source CSV order and header offsets survive interleaving',()=>{
+ const r=reconcile19(table(prior,sub.line,prior,base.line),[base.raw]);safe(r)
+ assert.deepEqual(r.items[1].priorLines.PRIOR_MULTIPLE,[2,4])
+ assert.equal(r.items[0].action,'POSITION')
+})
+test('500 repeated ledger entries count as one event',()=>{
+ const r=history29(...Array(500).fill(prior))
+ assert.equal(r.summary.priorRepeatedEvents,1)
+ assert.equal(r.items[0].priorLines.PRIOR_MULTIPLE.at(-1),502)
+})
+test('conflicting evidence retains priority over prior checks',()=>{
+ const r=reconcile19(table(base.line,prior,prior),[base.raw,toJSON({...base.record,block:'501'})]);safe(r)
+ assert.equal(r.items[0].action,'CONFLICT')
+ assert.ok(matchesOrderFilter(r.items[0],'PRIOR_MULTIPLE'))
+})
+test('public parser retains original row schema and serializability',()=>{
+ const r=orders19(table(base.line,prior))
+ assert.deepEqual(Object.keys(r.history[0]),['chain','hash','identity','n'])
+ assert.doesNotThrow(()=>toJSON(r))
+})
+
+function compare30(rows,files=[base.raw]){
+ const r=reconcile19(table(...rows),files)
+ safe(r)
+ const s=r.summary,c=s.priorEvidence
+ assert.equal(c.withFile+c.withoutFile,s.priorDistinct)
+ assert.equal(c.priorOnlyFiles+c.unlinkedFiles,s.withoutOrder)
+ assert.equal(c.files,r.priorFiles.length)
+ assert.deepEqual([...r.priorOnly,...r.unlinked].sort((a,b)=>a-b),r.unpaired)
+ for(const [k,n] of Object.entries({...s.flagCounts,...s.reuseCheckCounts})){
+  assert.equal(n,r.items.filter(i=>matchesOrderFilter(i,k)).length)
+ }
+ assert.doesNotMatch(toJSON(s),/Rows":\[|Lines|0x|\[|\]/)
+ return r
+}
+test('PRIOR-only file differs by a single unit and remains separate from a valid order at another position',()=>{
+ const r=compare30([sub.line,change(prior,'amount','1.000001')],[base.raw,sub.raw])
+ assert.equal(r.items[0].action,'REVIEW')
+ assert.deepEqual(r.items[0].files,[2])
+ assert.deepEqual(r.priorOnly,[1])
+ assert.deepEqual(r.priorFiles[0].quantityRows,[3])
+ assert.equal(r.summary.priorEvidence.differingFiles,1)
+ assert.equal(r.summary.priorCheckCounts.PRIOR_QUANTITY,0)
+})
+test('a prior-only file and a file with no match are distinct even on the same hash',()=>{
+ const r=compare30([eth.line,prior],[sub.raw,base.raw,eth.raw])
+ assert.deepEqual(r.priorOnly,[2]);assert.deepEqual(r.unlinked,[1]);assert.deepEqual(r.priorFiles[0].checks,[])
+})
+test('CHECK and PRIOR can agree with each other and both disagree with the file',()=>{
+ const r=compare30([change(base.line,'amount','2'),change(prior,'amount','2')])
+ assert.equal(r.items[0].action,'PRIOR')
+ assert.deepEqual(r.items[0].priorLines.PRIOR_QUANTITY,[])
+ assert.deepEqual(r.priorFiles[0].quantityRows,[3]);assert.deepEqual(r.priorFiles[0].checks,[2])
+ assert.deepEqual(r.priorOnly,[])
+})
+test('PRIOR can agree with the file but disagree with the order',()=>{
+ const r=compare30([change(base.line,'amount','2'),prior])
+ assert.deepEqual(r.items[0].priorLines.PRIOR_QUANTITY,[3])
+ assert.equal(r.priorFiles[0].differs,false)
+})
+test('prior file and order only compare quantities for their own asset',()=>{
+ const arb=example(42161),wpci=example(42161,'WPCI')
+ const r=compare30([arb.line,wpci.line,credit29(wpci,{quantity:'20',recipient:address('3')})],[arb.raw])
+ assert.deepEqual(r.priorFiles[0].quantityRows,[])
+ assert.deepEqual(r.priorFiles[0].assetRows,[4]);assert.deepEqual(r.priorFiles[0].recipientRows,[4])
+ assert.equal(r.summary.reuseCheckCounts.REUSE_ASSET,2);assert.equal(r.summary.reuseCheckCounts.REUSE_QUANTITY,0)
+})
+test('one exact prior file must not hide other inconsistent evidence',()=>{
+ const r=compare30([base.line,prior],[base.raw,toJSON({...base.record,recipient:address('9')}),base.raw])
+ assert.deepEqual(r.priorFiles.map(p=>p.recipientRows),[[],[3],[]])
+ assert.equal(r.summary.priorEvidence.repeatedFiles,3);assert.equal(r.summary.priorEvidence.differingFiles,1)
+ assert.equal(r.summary.priorEvidence.conflictingFiles,3);assert.equal(r.items[0].action,'CONFLICT')
+ assert.deepEqual(r.priorFiles[1].conflicts,[1,3])
+})
+test('repeat key same details still blocks and never counts as distinct prior events',()=>{
+ const r=compare30([op.line,prior,prior],[base.raw,base.raw])
+ assert.equal(r.summary.priorEvidence.withFile,1);assert.equal(r.summary.priorEvidence.files,2)
+ assert.deepEqual(r.priorFiles[0].repeats,[2]);assert.deepEqual(r.priorFiles[1].prior,[3,4])
+ assert.equal(r.summary.priorEvidence.conflictingFiles,0)
+})
+test('same order details with uppercase and trailing zero equivalents retain REUSED',()=>{
+ const r=compare30([base.line,renderOrder({...base.order,hash:upper(base.order.hash),recipient:upper(base.order.recipient),quantity:'1.000000'})])
+ assert.deepEqual(r.summary.reuseCheckCounts,{REUSE_ASSET:0,REUSE_RECIPIENT:0,REUSE_QUANTITY:0})
+ assert.equal(r.summary.counts.REUSED,2)
+})
+test('reused CHECK changes exact source line references without a matching file',()=>{
+ const r=compare30([base.line,prior,op.line,change(base.line,'recipient',address('a')),change(base.line,'amount','2')],[op.raw])
+ assert.deepEqual(r.items[0].reuseLines.REUSE_RECIPIENT,[5])
+ assert.deepEqual(r.items[2].reuseLines.REUSE_RECIPIENT,[2,6])
+ assert.deepEqual(r.items[3].reuseLines.REUSE_QUANTITY,[2,5])
+ assert.deepEqual(r.items[1].other,[]);assert.equal(r.summary.flagCounts.NETWORK,3)
+ assert.equal(r.summary.priorEvidence.withoutFile,1)
+})
+test('reused CHECK primary and secondary reasons stay separate in counts',()=>{
+ const r=compare30([base.line,base.line,prior],[base.raw,base.raw])
+ assert.equal(r.summary.counts.PRIOR,2)
+ assert.equal(r.summary.counts.REPEATED,0);assert.equal(r.summary.flagCounts.REPEATED,2)
+ assert.equal(r.summary.counts.REUSED,0);assert.equal(r.summary.flagCounts.REUSED,2)
+})
+test('native and token log zero never share a prior file or a CHECK reuse warning',()=>{
+ const r=compare30([base.line,eth.line,prior,credit29(eth,{quantity:'1.000000000000000001'})],[eth.raw,base.raw])
+ assert.deepEqual(r.priorFiles.map(f=>f.prior),[[5],[4]])
+ assert.deepEqual(r.priorFiles.map(f=>f.quantityRows),[[5],[]])
+ assert.equal(r.summary.flagCounts.REUSED,0)
+})
+test('chain separates identical hashes and positions with independent entries',()=>{
+ const r=compare30([base.line,op.line,prior],[op.raw])
+ assert.deepEqual(r.priorFiles,[]);assert.deepEqual(r.unpaired,[])
+ assert.equal(r.summary.priorEvidence.withoutFile,1);assert.equal(r.summary.counts.REVIEW,1)
+})
+test('only actual matching prior evidence is attributed to ledger rows',()=>{
+ const r=compare30([op.line,prior,credit29(eth)],[sub.raw])
+ assert.equal(r.summary.priorEvidence.withFile,0);assert.deepEqual(r.unlinked,[1])
+})
+test('issuance, designated outflow and testnet still excluded for prior-only files',()=>{
+ const token=example(56,'NXTN'),w=example(42161,'WPCI'),t=example(97,'tBNB')
+ const r=compare30([base.line,credit29(token),credit29(w),credit29(t)],[
+  toJSON({...token.record,sender:address('0'),kind:'ISSUANCE'}),
+  toJSON({...w.record,sender:'0x49e1a68da6f399e8faabf1ea4463e69abf58c75f',kind:'LOCKUP_OUTFLOW'}),t.raw])
+ assert.equal(r.summary.priorEvidence.excludedFiles,3);assert.deepEqual(r.priorOnly,[1,2,3])
+})
+test('sample prior file is excluded, zero releases',()=>{
+ const d=demo19(),r=reconcile19(d.raw,d.texts);safe(r)
+ assert.equal(r.summary.priorEvidence.excludedFiles,1);assert.equal(r.summary.counts.REVIEW,0)
+})
+test('no prior rows produce no prior comparisons',()=>{
+ const r=compare30([base.line],[op.raw])
+ assert.deepEqual(r.priorFiles,[]);assert.deepEqual(r.unlinked,[1]);assert.equal(r.summary.priorEvidence.files,0)
+})
+test('a large record set keeps counts at file, event and row granularity',()=>{
+ const r=compare30([...Array(500).fill(prior),...Array(50).fill(base.line)],Array(50).fill(base.raw))
+ assert.equal(r.summary.priorEvidence.withFile,1);assert.equal(r.summary.priorEvidence.files,50)
+ assert.equal(r.priorFiles[49].prior.at(-1),501);assert.equal(r.priorFiles[49].checks.at(-1),551)
+ assert.equal(r.summary.flagCounts.REUSED,50)
+})
+test('ledger comparisons never serialize local values in rows or summary',()=>{
+ const changed=change(prior,'amount','343.000003')
+ const r=compare30([base.line,changed,change(base.line,'amount','100.333333')])
+ assert.doesNotMatch(toJSON(r),/343\.000003|100\.333333|0x|eventId|timestamp/)
+ assert.deepEqual(r.priorFiles[0].quantityRows,[3])
+})
+test('prior rows without files retain line numbers while coverage counts distinct events',()=>{
+ const r=compare30([sub.line,prior,prior,credit29(eth),credit29(op)],[op.raw])
+ assert.equal(r.summary.priorEvidence.withoutFile,2);assert.deepEqual(r.uncoveredPrior,[3,4,5])
+})
+test('order reuse with no transaction file keeps MISSING beneath REUSED',()=>{
+ const other=example(8453,'USDC','2',digest('1'))
+ const r=compare30([base.line,base.line],[other.raw])
+ assert.equal(r.summary.counts.REUSED,2);assert.equal(r.summary.flagCounts.MISSING,2)
+})
+
+for(const [k,changes] of Object.entries({
+ height:{block:'501'},hash:{blockHash:digest('1')},time:{timestamp:'2025-01-01T00:00:00.000001Z'}
+}))test('unlinked block '+k+' conflict is visible when the only order is on another chain',()=>{
+ const r=reconcile19(table(op.line),[op.raw,base.raw,toJSON({...sub.record,...changes})])
+ safe(r)
+ assert.equal(r.items[0].action,'REVIEW')
+ assert.equal(r.summary.noticeCounts.BLOCK_MISMATCH,0)
+ assert.deepEqual(r.blockGroups,[{files:[2,3],checks:[],prior:[],height:false,hash:false,time:false,[k]:true}])
+ assert.deepEqual(r.summary.fileReview,{blockTransactions:1,blockFiles:2,repeatedEvents:0,differingEvents:0,conflictingFiles:2,excludedFiles:0})
+})
+test('transaction references include prior rows with no exact file without assigning credit',()=>{
+ const r=reconcile19(table(op.line,prior,renderOrder({...base.order,index:'2'},'PRIOR')),[op.raw,sub.raw,toJSON({...eth.record,block:'501'})])
+ safe(r)
+ assert.deepEqual(r.blockGroups[0].prior,[3,4]);assert.deepEqual(r.uncoveredPrior,[3,4])
+ assert.equal(r.summary.priorEvidence.withFile,0)
+ assert.deepEqual(r.unlinked,[2,3])
+})
+test('one conflict group across three positions and two snapshots, repeated event counted separately',()=>{
+ const r=reconcile19(table(base.line,sub.line,prior,eth.line),[base.raw,sub.raw,eth.raw,toJSON({...sub.record,block:'501'})])
+ safe(r)
+ assert.equal(r.summary.fileReview.blockTransactions,1)
+ assert.equal(r.summary.fileReview.blockFiles,4)
+ assert.equal(r.summary.noticeCounts.BLOCK_MISMATCH,3)
+ assert.deepEqual(r.blockGroups[0].checks,[2,3,5])
+ assert.deepEqual(r.repeatedFiles,[{files:[2,4],checks:[3],prior:[],asset:false,recipient:false,quantity:false,sender:false,differs:false}])
+})
+test('equal UTC instants and historical observation time do not create conflicts',()=>{
+ const r=reconcile19(table(base.line),[base.raw,toJSON({...base.record,timestamp:'2025-01-01T00:00:00.000000+00:00',observedUTC:'2025-01-03T00:00:00.000Z'})])
+ safe(r)
+ assert.equal(r.blockGroups.length,0);assert.equal(r.summary.fileReview.conflictingFiles,0)
+ assert.equal(r.summary.fileReview.repeatedEvents,1);assert.equal(r.summary.fileReview.differingEvents,0)
+})
+test('different event amounts never imply a conflict',()=>{
+ const r=reconcile19(table(op.line),[base.raw,toJSON({...sub.record,quantity:'2',units:'2000000'})])
+ safe(r)
+ assert.equal(r.repeatedFiles.length,0);assert.equal(r.blockGroups.length,0)
+})
+test('mixed assets only compare integer units within each asset regardless of selection order',()=>{
+ const a=example(42161),b=example(42161,'WPCI')
+ const c=toJSON({...a.record,units:'9007199254740992',quantity:'9007199254.740992'})
+ const d=toJSON({...a.record,units:'9007199254740993',quantity:'9007199254.740993'})
+ for(const files of [[b.raw,c],[b.raw,c,d],[d,b.raw,c],[c,d,b.raw]]){
+  const r=reconcile19(table(op.line),files)
+  safe(r)
+  assert.equal(r.repeatedFiles[0].asset,true);assert.equal(r.repeatedFiles[0].quantity,files.length===3)
+  assert.equal(r.summary.fileReview.differingEvents,1)
+ }
+})
+test('unlinked repeated files expose recipient and sender differences plus exclusions',()=>{
+ const r=reconcile19(table(op.line),[base.raw,toJSON({...base.record,sender:address('1'),recipient:address('3')}),example(84532).raw])
+ safe(r);assert.deepEqual(r.excludedFiles,[3])
+ assert.equal(r.repeatedFiles[0].sender,true);assert.equal(r.repeatedFiles[0].recipient,true)
+ assert.equal(r.summary.fileReview.conflictingFiles,2);assert.equal(r.summary.fileReview.excludedFiles,1)
+ assert.doesNotMatch(toJSON(r.summary),/\[|0x|9007199|2025-|\.000Z/)
+})
+test('multiple transactions count independently across chains with identical hashes',()=>{
+ const r=reconcile19(table(op.line),[base.raw,op.raw,toJSON({...op.record,block:'498'}),toJSON({...base.record,block:'501'})])
+ safe(r)
+ assert.deepEqual(r.blockGroups.map(g=>g.files),[[1,4],[2,3]])
+ assert.equal(r.summary.fileReview.blockTransactions,2);assert.equal(r.summary.noticeCounts.BLOCK_MISMATCH,1)
+})

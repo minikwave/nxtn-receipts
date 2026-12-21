@@ -129,3 +129,16 @@ a{color:var(--nx-observed);font-weight:700}.nx-home a:hover{text-decoration:unde
  .nx-nav .wordmark{letter-spacing:.025em}
  .nx-access a{display:block;width:fit-content;margin:0}
 }
+
+.nx-orders #prior-repeats{padding:8px 16px;background:var(--nx-panel);border:1px solid var(--nx-border);border-radius:12px;margin:12px 0}
+.nx-orders #prior-repeats ul{padding-inline-start:20px;max-height:245px;overflow:auto;font-size:14px}
+.nx-orders #prior-repeats li{margin:7px 0;overflow-wrap:anywhere}
+.nx-orders #order-rows .prior-attention,.nx-orders #order-rows [data-prior]{color:var(--nx-warning);overflow-wrap:anywhere}
+
+.nx-orders :is(#ledger-files,#file-review){margin:16px 0;padding:7px 16px;border:1px solid var(--nx-border);border-radius:12px;background:var(--nx-panel);overflow-wrap:anywhere}
+.nx-orders :is(#ledger-files,#file-review) ul{list-style:none;margin:12px 0;padding:0;max-height:320px;overflow:auto}
+.nx-orders :is(#ledger-files,#file-review) li{padding:10px 0;border-top:1px solid var(--nx-border);font-size:14px}
+.nx-orders :is(#ledger-files,#file-review) small{display:block;margin:4px 0}
+.nx-orders :is(#ledger-files,#file-review) small.delta,.nx-orders #order-rows [data-reuse]{color:var(--nx-warning)}
+.nx-orders #order-rows small,.nx-orders #orders-unpaired{overflow-wrap:anywhere}
+.nx-orders #file-review summary{color:var(--nx-warning)}

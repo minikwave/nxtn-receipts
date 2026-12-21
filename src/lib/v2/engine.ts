@@ -59,11 +59,18 @@ function equal(a:unknown,b:unknown):boolean{
  const x=a as Record<string,unknown>, y=b as Record<string,unknown>;
  return Object.keys(x).length===Object.keys(y).length&&Object.keys(x).every(k=>Object.hasOwn(y,k)&&equal(x[k],y[k]));
 }
+// A comparison file has integer literals only, with 18-place quantities stored as strings.
+// Preserve key order while ignoring formatting and string escape style. After structural
+// comparison, this catches duplicate properties and numbers rounded during parsing.
+function replayTokens(text:string){
+ return text.replace(/"(?:[^"\\]|\\.)*"/g,'""').replace(/[ \t\n\r]/g,'')
+}
 export function reopen(s:string,catalog:Pair[]){
- requireValid(s.length<=16384,'file');
+ requireValid(typeof s==='string'&&s.length<=16384&&new TextEncoder().encode(s).length<=16384,'file');
  const f=JSON.parse(s), i=catalog.findIndex(p=>p.id===f?.snapshot);
  requireValid(i>=0&&f?.model===model,'snapshot');
  const c=f.assumptions as Costs;
  requireValid(equal(exportReplay(catalog[i],c),f),'tamper');
+ requireValid(replayTokens(s)===replayTokens(JSON.stringify(f)),'ambiguous');
  return {index:i,costs:c}
 }

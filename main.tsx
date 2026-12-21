@@ -7,6 +7,7 @@ import Inspect from './Inspect';
 import Quotes from './Quotes';
 import Engine from './Engine';
 import Orders from './Orders';
+import Payout from './Payout';
 import Recheck from './Recheck';
 import './src/app/nexton-brand.css';
 import './public.css';
@@ -31,13 +32,14 @@ const docs=location.pathname==='/docs';
 const recheck=location.pathname==='/recheck';
 const review=location.pathname==='/review';
 const batch=location.pathname==='/batch';
+const payout=location.pathname==='/payout';
 const orders=location.pathname==='/orders';
 const inspect=location.pathname==='/inspect';
 const quotes=location.pathname==='/quotes';
 const engine=location.pathname==='/engine';
 const project=location.pathname==='/project';
-const showDemo=active&&!inspect&&!quotes&&!engine&&!tour&&!orders&&!project&&!docs&&!batch&&!review&&!recheck&&!home;
-const title=inspect?tr('풀 견적과 교환 기록','Pool quotes and swaps'):quotes?tr('교환과 상환 비교','Swap and redemption'):engine?'NXTN Engine':project?tr('프로젝트 소개','Project overview'):
+const showDemo=active&&!payout&&!inspect&&!quotes&&!engine&&!tour&&!orders&&!project&&!docs&&!batch&&!review&&!recheck&&!home;
+const title=payout?tr('지급 차액 검토','Payout review'):inspect?tr('풀 견적과 교환 기록','Pool quotes and swaps'):quotes?tr('교환과 상환 비교','Swap and redemption'):engine?'NXTN Engine':project?tr('프로젝트 소개','Project overview'):
  orders?tr('주문 일괄 대조','Compare orders'):batch?tr('전송 중복 확인','Compare records'):
  review?tr('원주문 대조','Compare an order'):recheck?tr('기록 다시 확인','Recheck a record'):
  docs?tr('기술 안내','Technical guide'):home?'Receipts':active?.[1]??tr('전송 확인','Transfer review');
@@ -78,6 +80,7 @@ function Landing(){
  <div className="nx-kicker">Receipts &nbsp; / &nbsp; {tr('읽기 전용','Read only')}</div>
  <h1>{tr('원주문과 전송 기록이 일치하나요?','Does the transfer match the order?')}</h1>
  <p>{tr('Receipts는 NEXTON V2의 전송 대조 도구입니다. 네트워크를 선택하고 공개 예시나 거래 해시로 수취 주소와 금액을 확인하세요.','Receipts is the transfer checker in NEXTON V2. Choose a network and check a recipient and amount using a public example or a transaction hash.')}</p>
+ <section className="nx-study"><div className="nx-kicker">USDC　/　{tr('오프라인 검토','Offline review')}</div><h2>{tr('견적과 실제 지급액이 다른가요?','Did the recipient get less than quoted?')}</h2><p>{tr('교환 과정에서 달라진 금액과 지급 내역에서 더 확인할 금액을 구분합니다.','Separate the swap difference from any unexplained payout amount.')}</p><a href={'/payout'+lang}>{tr('지급 차액 검토','Review a payout')} →</a></section>
  <section className="nx-study"><div className="nx-kicker">NXTN ENGINE　/　BSC</div><h2>{tr('교환과 상환을 비교하세요','Compare swaps and redemption')}</h2><p>{tr('저장한 표본으로 시작하거나 직접 BSC를 조회해 세 풀의 견적과 Lista 상환 환산값을 확인하세요.','Start with an archived sample or request three pool quotes and a Lista conversion at a recent BSC block.')}</p><a href={'/quotes'+lang}>{tr('NXTN 엔진 열기','Open NXTN Engine')} →</a>　<a href={'/inspect'+lang}>{tr('과거 견적과 교환 기록','Historical quotes and swaps')} →</a></section>
  <div className="nx-access">{tr('NXTN 보유, 지갑 연결, 서명이 필요 없습니다.','No NXTN, wallet connection or signature required.')} <a href={'/project'+lang}>{tr('NXTN 안내','About NXTN')} →</a></div>
  <div className="nx-cards">{choices.map(([n,name,assets,id,test])=><a href={toNetwork(n)} key={n}>
@@ -134,6 +137,6 @@ function Docs(){
  <p><a href="https://github.com/minikwave/nxtn-receipts">GitHub</a> &nbsp; · &nbsp; <a href="/research/compare">Arbitrum · DuneSQL</a></p>
  <a href={'/'+lang}>← NEXTON V2</a></main>
 }
-function App(){return <><Header/>{tour&&active?<Walkthrough ko={ko} network={network}/>:home?<Landing/>:inspect?<Inspect ko={ko}/>:quotes?<Quotes ko={ko}/>:engine?<Engine ko={ko}/>:project?<Project/>:orders?<Orders ko={ko}/>:batch?<Batch ko={ko}/>:(review||recheck)?<Recheck ko={ko} review={review}/>:docs?<Docs/>:<ReceiptCheck standalone ko={ko} network={active?.[0]} portable/>}
+function App(){return <><Header/>{tour&&active?<Walkthrough ko={ko} network={network}/>:home?<Landing/>:payout?<Payout ko={ko}/>:inspect?<Inspect ko={ko}/>:quotes?<Quotes ko={ko}/>:engine?<Engine ko={ko}/>:project?<Project/>:orders?<Orders ko={ko}/>:batch?<Batch ko={ko}/>:(review||recheck)?<Recheck ko={ko} review={review}/>:docs?<Docs/>:<ReceiptCheck standalone ko={ko} network={active?.[0]} portable/>}
  <footer className="nx-bottom"><a href={'/quotes'+lang}>NXTN Engine</a> &nbsp; · &nbsp; <a href={'/project'+lang}>NEXTON V2 / NXTN</a> &nbsp; · &nbsp; Receipts &nbsp; / &nbsp; <a href="/research/">Arbitrum research</a></footer></>}
 createRoot(document.getElementById('root')!).render(<App/>);

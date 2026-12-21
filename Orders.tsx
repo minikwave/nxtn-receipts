@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import {schema,orders19,reconcile19,limits,demo19,reasons,notices,matchesOrderFilter,type Reason,type Notice,type OrderFilter} from './src/lib/v2/orders';
+import {schema,orders19,reconcile19,limits,demo19,reasons,notices,priorChecks,reuseChecks,type ReuseCheck,type PriorCheck,matchesOrderFilter,type Reason,type Notice,type OrderFilter} from './src/lib/v2/orders';
 import {networks} from './src/lib/v2/receipt-check';
 import {bindPaperFile} from './src/lib/v2/paper-file';
 
@@ -7,7 +7,14 @@ type State=ReturnType<typeof reconcile19> & {sample:boolean;names:string[]};
 const risk=['CONFLICT','PRIOR','REUSED','REPEATED'];
 const excluded=['DEMO','TESTNET','ISSUANCE','LOCKUP_OUTFLOW'];
 const numbers=(ids:number[])=>ids.map(n=>'#'+n).join(', ');
-const label:Record<Reason|Notice,[string,string]>={
+const label:Record<Reason|Notice|PriorCheck|ReuseCheck,[string,string]>={
+ REUSE_QUANTITY:['주문 간 금액 차이','Orders differ in amount'],
+ REUSE_RECIPIENT:['주문 간 수취인 차이','Orders differ in recipient'],
+ REUSE_ASSET:['주문 간 자산 차이','Orders differ in asset'],
+ PRIOR_MULTIPLE:['동일 이력 여러 행','Multiple prior rows'],
+ PRIOR_QUANTITY:['이력 금액 차이','Prior amount differs'],
+ PRIOR_RECIPIENT:['이력 수취인 차이','Prior recipient differs'],
+ PRIOR_ASSET:['이력 자산 차이','Prior asset differs'],
  BLOCK_MISMATCH:['블록 불일치','Block mismatch'],
  PRIOR_POSITION:['이력의 다른 순번','Other prior position'],
  OTHER_POSITION:['주문·파일의 다른 순번','Other position in batch'],
@@ -44,7 +51,7 @@ async function read(file:File,n=0){
 
 export default function Orders({ko}:{ko:boolean}){
  const t=(k:string,e:string)=>ko?k:e;
- const name=(key:Reason|Notice)=>t(...label[key]);
+ const name=(key:Reason|Notice|PriorCheck|ReuseCheck)=>t(...label[key]);
  const [view,setView]=useState<State|null>(null);
  const [csv,setCsv]=useState('');
  const [loading,setLoading]=useState(false);
@@ -143,13 +150,57 @@ export default function Orders({ko}:{ko:boolean}){
   <p className="nx-limit">{t('파일의 진위와 거래 확정, 실제 입금은 별도 확인하세요. 대조 결과로 지급이나 환불을 승인하지 마세요.','Verify authenticity, finality and actual credit separately. Never approve a payment or refund from these results.')}</p>
   {view&&s&&<section id="orders-results">
    <div className="nx-stats">{cards.map(([a,b],i)=><div key={i}><small>{a}</small><b>{b}</b></div>)}</div>
+   {!!(view.blockGroups.length||view.repeatedFiles.length||view.excludedFiles.length)&&<details id="file-review">
+    <summary>{t('전체 파일 점검 · 블록 불일치 거래 '+s.fileReview.blockTransactions+'건 · 반복 전송 '+s.fileReview.repeatedEvents+'건 · 제외 파일 '+s.fileReview.excludedFiles+'개','All files · Block mismatches '+s.fileReview.blockTransactions+' transactions · Repeated events '+s.fileReview.repeatedEvents+' · Excluded files '+s.fileReview.excludedFiles)}</summary>
+    <p>{t('주문·이력과 연결되지 않은 파일도 포함합니다. 반복된 파일만으로 지급 여부나 횟수를 판단하지 마세요.','Includes files without orders or ledger entries. Repeated files do not establish whether or how often a credit was made.')}</p>
+    {!!view.blockGroups.length&&<p className="nx-hint">{t('블록 정보가 다른 거래는 모든 순번을 보류하고 실시간으로 다시 조회하세요. 연결 행은 해당 거래의 모든 순번을 포함합니다.','Hold and recheck every position in transactions with inconsistent block data. Linked lines cover all positions for these transactions.')}</p>}
+    <ul>
+     {view.blockGroups.map(g=><li key={'b'+g.files[0]} data-block-group={g.files[0]}>
+      <b>{t('블록 불일치','Block mismatch')} · {[g.height&&t('번호','Height'),g.hash&&t('해시','Hash'),g.time&&t('시각','Time')].filter(Boolean).join(' · ')}</b>
+      <small>{t('파일','Files')} {numbers(g.files)}</small>
+      {!!g.checks.length&&<small>CHECK {numbers(g.checks)}</small>}
+      {!!g.prior.length&&<small>PRIOR {numbers(g.prior)}</small>}
+     </li>)}
+     {view.repeatedFiles.map(g=><li key={'r'+g.files[0]} data-repeat-group={g.files[0]}>
+      <b>{t('동일 전송을 가리키는 파일','Files with the same event key')} {numbers(g.files)}</b>
+      {g.differs&&<small className="delta">{t('보류 · 전송 정보 차이','Hold · Transfer details differ')} · {[g.asset&&t('자산','Asset'),g.recipient&&t('수취인','Recipient'),g.sender&&t('발신인','Sender'),g.quantity&&t('같은 자산의 금액','Amount within one asset')].filter(Boolean).join(' · ')}</small>}
+      {!!g.checks.length&&<small>CHECK {numbers(g.checks)}</small>}
+      {!!g.prior.length&&<small>PRIOR {numbers(g.prior)}</small>}
+     </li>)}
+    </ul>
+    {!!view.excludedFiles.length&&<p id="excluded-files">{t('일반 고객 전송에서 제외할 파일','Files excluded from customer transfers')} {numbers(view.excludedFiles)}</p>}
+   </details>}
+   {!!s.priorRows&&<details id="ledger-files">
+    <summary>{t('이력과 파일 대조 · 차이 '+s.priorEvidence.differingFiles+'개 파일 · 미대조 '+s.priorEvidence.withoutFile+'건','Ledger vs. files · Files with differences '+s.priorEvidence.differingFiles+' · Events without files '+s.priorEvidence.withoutFile)}</summary>
+    <p>{t('이력에 있는 전송 '+s.priorDistinct+'건 중 선택한 파일이 있는 전송은 '+s.priorEvidence.withFile+'건입니다. 주문 필터와 관계없이 모든 이력을 기준으로 봅니다.','Prior events with a file, regardless of order filters · '+s.priorEvidence.withFile+' / '+s.priorDistinct)}</p>
+    {!!s.priorEvidence.withoutFile&&<p className="nx-hint">{t('파일이 없는 전송 '+s.priorEvidence.withoutFile+'건은 대조할 수 없습니다.','No comparison is possible for prior events without a file.')}</p>}
+    {!!view.uncoveredPrior.length&&<small id="uncovered-prior">{t('선택한 파일에 없는 이력 행','Prior rows without files')} · PRIOR {numbers(view.uncoveredPrior)}</small>}
+    {!!view.priorFiles.length&&<>
+     <p>{t('파일마다 같은 체인·거래·순번의 이력 행과 대조합니다. 파일 수와 지급 건수는 다를 수 있습니다. 차이 또는 충돌이 있으면 처리를 보류하고 원장을 확인하세요.','Each file is compared to prior rows for the same chain, hash and position. File counts do not establish credits. Hold discrepancies and conflicts for ledger review.')}</p>
+     <ul>{view.priorFiles.map(f=><li key={f.file} data-ledger-file={f.file}>
+      <b>{t('파일 #','File #')}{f.file} · {f.checks.length?'CHECK '+numbers(f.checks):t('이력에만 연결','Prior only')}</b>
+      <small>PRIOR {numbers(f.prior)}</small>
+      {!!f.assetRows.length&&<small className="delta" data-diff="asset">{t('자산 차이 · 금액 비교 제외','Asset differs · amount comparison skipped')} · PRIOR {numbers(f.assetRows)}</small>}
+      {!!f.recipientRows.length&&<small className="delta" data-diff="recipient">{t('수취인 차이','Recipient differs')} · PRIOR {numbers(f.recipientRows)}</small>}
+      {!!f.quantityRows.length&&<small className="delta" data-diff="quantity">{t('금액 차이','Amount differs')} · PRIOR {numbers(f.quantityRows)}</small>}
+      {!!f.repeats.length&&<small className="delta">{t('동일 전송을 가리키는 파일','Files with the same event key')} {numbers(f.repeats)}</small>}
+      {!!f.conflicts.length&&<small className="delta">{t('충돌하는 파일','Conflicting files')} {numbers(f.conflicts)}</small>}
+      {f.excluded&&<small className="delta">{t('일반 고객 전송에서 제외','Exclude from customer transfers')}</small>}
+     </li>)}</ul>
+    </>}
+   </details>}
    <div className="nx-queue">
     <h2>{t('검토할 주문','Orders to review')}</h2>
     <p>{t('CSV 행 번호, 첫 사유와 추가 확인 항목을 표시합니다. 한 행이 여러 필터에 나타날 수 있습니다.','Rows show the CSV line, primary reason and extra checks. Filters can overlap.')}</p>
     {s.noticeCounts.BLOCK_MISMATCH>0&&<p className="nx-hint">{t('블록 정보가 다른 거래는 처리를 보류하세요. 같은 거래의 모든 순번을 실시간으로 다시 확인하세요.','Hold transactions with inconsistent block data. Recheck every position in each affected transaction live.')}</p>}
     {s.noticeCounts.PRIOR_POSITION>0&&<p className="nx-hint">{t('처리 이력에 같은 거래의 다른 순번이 있습니다. 원장에서 각 전송이 어느 주문에 쓰였는지 확인하세요.','Prior credits reference another position in the same transaction. Check which order each transfer was credited to.')}</p>}
+    {s.priorRepeatedEvents>0&&<details id="prior-repeats">
+     <summary>{t('이력에서 반복된 전송 '+s.priorRepeatedEvents+'건 · 세부 값 불일치 '+s.priorConflictingEvents+'건','Repeated prior events '+s.priorRepeatedEvents+' · conflicting '+s.priorConflictingEvents)}</summary>
+     <p>{t('주문 필터와 무관하게 CSV 전체를 확인합니다. 반복 기재만으로 중복 지급을 판단하지 마세요.','Includes the entire CSV regardless of order filters. Repeated rows alone cannot establish a double credit.')}</p>
+     <ul>{view.repeatedPrior.map(p=><li key={p.lines[0]}>{p.conflict?t('값 다름','Details differ'):t('값 동일','Same details')} · {p.linked?t('주문 연결','Linked'):t('주문 미연결','No matching order')} · {numbers(p.lines)}</li>)}</ul>
+    </details>}
     <div className="nx-filters" role="group" aria-label={t('사유별 필터','Filter by reason')}>
-     {(['ALL',...notices,...reasons] as const).map(key=>{
+     {(['ALL',...reuseChecks,...priorChecks,...notices,...reasons] as const).map(key=>{
       const count=view.items.filter(v=>matchesOrderFilter(v,key)).length;
       return count>0&&<button key={key} data-filter={key} aria-controls="order-rows" aria-pressed={filter===key} onClick={()=>setFilter(key)}>
        {key==='ALL'?t('전체','All'):name(key)} <b>{count}</b>
@@ -158,18 +209,26 @@ export default function Orders({ko}:{ko:boolean}){
     </div>
    </div>
    <div className="nx-bactions">
-    <small id="visible-count" role="status">{t('전체 '+s.orders+'건 중 '+rows.length+'건 표시',rows.length+' of '+s.orders+' orders shown')}</small>
+    <small id="visible-count" role="status">{t('전체 '+s.orders+'건 중 '+rows.length+'건 표시','Orders shown '+rows.length+' / '+s.orders)}</small>
     {!view.sample&&<label><input id="order-names" type="checkbox" checked={reveal} onChange={e=>setReveal(e.target.checked)}/>{t('기기에서 파일명 보기','Show filenames locally')}</label>}
    </div>
    {reveal&&<ol id="order-filenames">{view.names.map((f,i)=><li key={i}><bdi>{f}</bdi></li>)}</ol>}
    <div id="order-rows">{rows.map(r=><details key={r.line} data-row={r.line} data-priority={r.action}>
     <summary>#{r.line} &nbsp; {networks.find(n=>n.id===r.chain)?.name} · {r.asset} <strong>{name(r.action)}</strong>
+     {reuseChecks.some(k=>r.reuseLines[k].length>0)&&<strong className="prior-attention">{reuseChecks.filter(k=>r.reuseLines[k].length).map(name).join(' · ')}</strong>}
+     {priorChecks.some(k=>r.priorLines[k].length>0)&&<strong className="prior-attention">{priorChecks.filter(k=>r.priorLines[k].length).map(name).join(' · ')}</strong>}
      {r.notices.length>0&&<strong className="nx-hint">{r.notices.map(name).join(' · ')}</strong>}
     </summary>
     <p className="nx-hint">{r.flags.map(name).join(' · ')}</p>
     {r.files.length>0&&<small>{t('대응 파일','Files')} &nbsp; {numbers(r.files)}</small>}
     {r.other.length>0&&<small>{t('같은 전송을 쓴 다른 행','Other rows using this transfer')} &nbsp; {numbers(r.other)}</small>}
+    {reuseChecks.map(k=>r.reuseLines[k].length>0&&<small key={k} data-reuse={k}>{name(k)} · CHECK {numbers(r.reuseLines[k])}</small>)}
+    {!!r.other.length&&<p>{reuseChecks.some(k=>r.reuseLines[k].length)?
+     t('같은 전송을 가리키는 주문끼리 지시가 다릅니다. 자산이 다르면 금액을 비교하지 않습니다. 원주문을 각각 확인하세요.','Orders disagree on the same event. Amounts are compared only within one asset. Check each original instruction.'):
+     t('주문 값이 같아도 같은 전송을 두 번 반영하지 마세요.','Even if orders agree, do not credit the same transfer twice.')}</p>}
     {r.priorExactLines.length>0&&<small>{t('같은 전송의 처리 이력 행','Prior rows for this transfer')} &nbsp; {numbers(r.priorExactLines)}</small>}
+    {priorChecks.map(k=>r.priorLines[k].length>0&&<small key={k} data-prior={k}>{name(k)} · CSV {numbers(r.priorLines[k])}</small>)}
+    {r.priorLines.PRIOR_ASSET.length>0&&<p>{t('자산이 다른 이력은 금액 비교에서 제외했습니다.','Different assets were excluded from amount comparisons.')}</p>}
     {r.priorRelatedLines.length>0&&<small>{t('같은 거래의 다른 순번을 쓴 이력 행','Prior rows at other positions')} &nbsp; {numbers(r.priorRelatedLines)}</small>}
     {r.siblings.length>0&&<small>{t('같은 거래의 다른 순번을 쓴 주문 행','Order rows at other positions')} &nbsp; {numbers(r.siblings)}</small>}
     {r.related.length>0&&<small>{t('같은 거래에서 순번이 다른 파일','Files at other positions in this transaction')} &nbsp; {numbers(r.related)}</small>}
@@ -180,8 +239,11 @@ export default function Orders({ko}:{ko:boolean}){
      t('원주문과 이벤트 순번을 따로 확인하고 원본을 보존하세요.','Keep the originals and check the order and event position independently.')}</p>
     {r.flags.some(f=>excluded.includes(f))&&<p className="nx-hint">{t('일반 고객 전송에서 제외하세요.','Exclude from customer transfers.')}</p>}
    </details>)}</div>
-   <p className="nx-limit">{t('대조한 이력 '+s.priorRows+'건 · 서로 다른 전송 '+s.priorDistinct+'건',s.priorRows+' prior rows · '+s.priorDistinct+' distinct prior events')}</p>
-   {view.unpaired.length>0&&<p id="orders-unpaired">{t('대응 주문이 없는 파일','Files without an order')} &nbsp; {numbers(view.unpaired)}</p>}
+   <p className="nx-limit">{t('대조한 이력 '+s.priorRows+'건 · 서로 다른 전송 '+s.priorDistinct+'건','Prior rows '+s.priorRows+' · Distinct prior events '+s.priorDistinct)}</p>
+   {!!view.unpaired.length&&<div id="orders-unpaired">
+    {!!view.priorOnly.length&&<p id="prior-only">{t('주문 없이 이력에만 연결된 파일','Files linked only to prior rows')} · {numbers(view.priorOnly)}</p>}
+    {!!view.unlinked.length&&<p id="unlinked-files">{t('주문과 이력 모두에 연결되지 않은 파일','Files with neither order nor prior row')} · {numbers(view.unlinked)}</p>}
+   </div>}
    <div className="nx-bactions"><a id="save-orders" download="NEXTON_Counts.json" ref={a=>bindPaperFile(a,JSON.stringify({...s,example:view.sample},null,2))}>{t('전체 건수만 저장','Save counts for all orders')}</a></div>
    <small>{t('필터와 무관하게 주문별 첫 사유를 집계합니다. 추가 확인 건수는 별도이며 서로 겹칠 수 있습니다. 파일명·주소·금액·해시는 저장하지 않습니다.','Counts use one primary reason per order across all rows. Additional checks are counted separately and may overlap. The export omits filenames, addresses, amounts and hashes.')}</small>
   </section>}
