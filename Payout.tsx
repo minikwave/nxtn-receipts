@@ -1,6 +1,7 @@
 import {useRef,useState} from 'react'
 import {readPayoutFiles, samplePayout, countReport, payoutSchema} from './src/lib/v2/payout'
 import {recordTemplate} from './src/lib/v2/execution'
+import {newRegister,writeRegister,mergeRegisters,releaseOrder,claimLimits} from './src/lib/v2/claims'
 import type {Result,Terms} from './src/lib/v2/payout'
 import './payout.css'
 
@@ -11,6 +12,9 @@ function download(name:string,data:string){
   setTimeout(()=>URL.revokeObjectURL(url),4000)
 }
 const blank:Terms={orderId:'',gross:'',fee:'',swap:''}
+const registerName='NEXTON_Event_Claims.json'
+const randomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
+const short=(print:string)=>print.slice(0,8)
 const format=(s:string)=>s.replace(/^-/, '−').replace(/^([−]?)(\d+)/,(_,sign,v)=>sign+v.replace(/\B(?=(\d{3})+(?!\d))/g,','))
 export default function Payout({ko}:{ko:boolean}){
   const t=(k:string,e:string)=>ko?k:e
@@ -19,11 +23,15 @@ export default function Payout({ko}:{ko:boolean}){
   const [result,setResult]=useState<Result|null>(samplePayout(0))
   const [busy,setBusy]=useState(false)
   const [hasRecords,setHasRecords]=useState(false)
+  const [organization,setOrganization]=useState('')
+  const [hasRegister,setHasRegister]=useState(false)
+  const [note,setNote]=useState<{released?:number;code?:string}|null>(null)
   const seq=useRef(0)
   const ledger=useRef<HTMLInputElement>(null),files=useRef<HTMLInputElement>(null),records=useRef<HTMLInputElement>(null)
+  const registers=useRef<HTMLInputElement>(null)
   function clear(){
     seq.current++
-    setBusy(false);setResult(null)
+    setBusy(false);setResult(null);setNote(null)
   }
   function choose(index:number){
     clear();setTerms(blank);setMode(index)
@@ -31,16 +39,33 @@ export default function Payout({ko}:{ko:boolean}){
     if(ledger.current)ledger.current.value=''
     if(files.current)files.current.value=''
     if(records.current)records.current.value=''
-    setHasRecords(false)
+    if(registers.current)registers.current.value=''
+    setHasRecords(false);setHasRegister(false);setOrganization('')
   }
   async function run(){
     const entry=ledger.current?.files?.[0]
     if(!entry)return
     const current=++seq.current
     setBusy(true);setResult(null)
+    const copies=Array.from(registers.current?.files??[])
     const output=await readPayoutFiles(terms,entry,Array.from(files.current?.files??[]),()=>seq.current===current,
-      Array.from(records.current?.files??[]))
+      Array.from(records.current?.files??[]),copies.length?{organization,registers:copies}:null)
     if(current===seq.current){setBusy(false);setResult(output)}
+  }
+  // Cancelling writes RELEASE rows for every claim this order holds. A later review opens a new round.
+  async function cancelOrder(){
+    const copies=Array.from(registers.current?.files??[])
+    const current=++seq.current
+    setBusy(false);setResult(null);setNote(null)
+    try{
+      if(!copies.length||copies.length>claimLimits.files||!copies.every(f=>f.size>0&&f.size<=claimLimits.bytes))throw Error('REGISTER')
+      const texts:string[]=[]
+      for(const f of copies)texts.push(await f.text())
+      if(current!==seq.current)return
+      const {next,released}=releaseOrder(mergeRegisters(texts),organization,terms.orderId)
+      setNote({released})
+      if(released)download(registerName,writeRegister(next))
+    }catch(err){if(current===seq.current)setNote({code:err instanceof Error?err.message:'REGISTER'})}
   }
   const modes=[t('기본 사례','Initial case'),t('분할 지급','Split payout'),t('중복 기록','Repeated file'),t('기록 불일치','Conflicting files'),t('내 파일 검토','Local files')]
   const reason=result?.reason??''
@@ -71,7 +96,13 @@ export default function Payout({ko}:{ko:boolean}){
     EXPIRED:t('견적 유효 시간 밖에서 체결됐습니다. 약정이 그대로 유효했는지 먼저 확인하세요.','The fill falls outside the quote validity window. Check whether the terms still applied.'),
     FEE_MODE:t('수수료가 출력 자산에서 한 번 공제되는 경우만 계산합니다.','Only a fee deducted once from the output asset can be calculated here.'),
     FEE_TWICE:t('체결 금액이 이미 수수료를 뺀 값입니다. 다시 빼면 수수료가 두 번 공제되므로 보류합니다.','The fill amount is already net of the fee. Deducting it again would count the fee twice.'),
-    TERMS_MISMATCH:t('직접 입력한 금액이 견적이나 체결 원본과 다릅니다. 입력을 지우거나 원본을 확인하세요.','The typed amounts differ from the quote or fill records. Clear them or check the records.')
+    TERMS_MISMATCH:t('직접 입력한 금액이 견적이나 체결 원본과 다릅니다. 입력을 지우거나 원본을 확인하세요.','The typed amounts differ from the quote or fill records. Clear them or check the records.'),
+    CLAIMED:t('다른 주문이 같은 이체를 지급 근거로 대장에 올렸습니다. 두 주문 모두 검토로 남깁니다. 이체가 어느 주문의 것인지 주문 원본과 원장으로 확인하세요.','Another order already listed this transfer as its payout. Both orders stay in review. Check which order the transfer belongs to.'),
+    CLAIM_CHANGED:t('이 주문이 전에 대장에 올린 이체가 지금 명세에 없습니다. 지급 지시가 바뀌었다면 주문을 취소로 표시한 대장으로 다시 검토하세요.','Transfers this order listed before are missing from the instructions. If the instructions changed, mark the order cancelled and review again.'),
+    REGISTER:t('대장 파일은 이 화면이 저장한 그대로여야 합니다. 1~10개, 파일당 2 MB 이하입니다.','Register files must be exactly as saved by this page, 1–10 copies up to 2 MB each.'),
+    REGISTER_MISMATCH:t('서로 다른 대장의 파일입니다. 같은 대장에서 이어 온 사본만 함께 넣으세요.','These copies come from different registers. Merge copies of one register only.'),
+    REGISTER_FULL:t('대장이 1만 행에 닿았습니다. 대장을 정리한 뒤 다시 검토하세요.','The register has reached 10,000 rows. Tidy it before reviewing again.'),
+    ORG:t('조직 ID를 확인하세요. 영문과 숫자로 시작하고 _와 -를 포함해 48자까지입니다.','Check the organization ID: a letter or digit first, then letters, digits, _ or -, up to 48 characters.')
   }
   const v=result?.values
   const example=mode!==4
@@ -96,12 +127,22 @@ export default function Payout({ko}:{ko:boolean}){
         <div className="pay-tabs"><button type="button" onClick={()=>download('NEXTON_Quote_Record.json',recordTemplate('QUOTE')+'\n')}>{t('빈 견적 양식 저장','Save blank quote')}</button>
         <button type="button" onClick={()=>download('NEXTON_Fill_Record.json',recordTemplate('FILL')+'\n')}>{t('빈 체결 양식 저장','Save blank fill')}</button></div>
       </details>
+      <details><summary>{t('이벤트 사용 대장(선택)','Event claim register (optional)')}</summary>
+        <p>{t('대장은 어느 주문이 어느 이체를 지급 근거로 올렸는지 기록합니다. 같은 이체를 다른 주문이 올리면 두 주문 모두 검토로 남습니다. 같은 주문을 다시 검토하면 아무것도 더하지 않고, 지급 지시가 바뀌면 주문을 취소로 표시한 뒤 다시 검토합니다. 주문 번호는 조직 ID와 함께 구분하므로 다른 조직의 같은 주문 번호는 다른 주문입니다.','The register records which order listed which transfer as its payout. When another order lists the same transfer, both orders stay in review. Reviewing the same order again adds nothing; if the instructions change, mark the order cancelled and review again. Order IDs are kept apart by organization, so equal IDs from two organizations are two orders.')}</p>
+        <p>{t('여러 담당자가 동시에 검토하면 각자 저장한 대장 사본을 모두 함께 선택하세요. 합친 뒤에야 서로의 기록이 보입니다. 대장에는 주문 번호, 조직 ID, 해시, 주소, 금액 대신 대장별 무작위 값으로 만든 지문만 들어갑니다. 원문을 아는 사람은 지문을 대조할 수 있으므로 대장은 팀 안에서만 다루세요.','When several reviewers work at the same time, select every saved copy together. Each copy only sees the others once merged. The register holds fingerprints salted with a random value per register, never order IDs, organization IDs, hashes, addresses or amounts. Anyone who knows a value can still test a fingerprint, so keep the register within the team.')}</p>
+        <div className="pay-tabs"><button type="button" onClick={()=>download(registerName,writeRegister(newRegister(randomId())))}>{t('새 대장 파일 저장','Save a new register')}</button>
+        <button type="button" disabled={busy||!hasRegister} onClick={()=>void cancelOrder()}>{t('이 주문을 취소로 표시한 대장 저장','Save the register with this order cancelled')}</button></div>
+      </details>
       <div className="pay-fields">{fields.map(([name,label])=><label key={name}>{label}{name!=='orderId'&&hasRecords&&<small> {t('원본에서 가져옴','from the records')}</small>}<input required={name==='orderId'||!hasRecords} spellCheck={false} name={name} maxLength={name==='orderId'?48:85}
         inputMode={name==='orderId'?'text':'decimal'} value={terms[name]} onChange={e=>{clear();setTerms({...terms,[name]:e.target.value})}}/></label>)}
         <label>{t('지급 명세 CSV','Payout CSV')}<input type="file" required ref={ledger} accept=".csv" onChange={clear}/></label>
         <label>{t('이체 기록 JSON','Receipt JSON files')}<input type="file" required multiple ref={files} accept=".json" onChange={clear}/></label>
         <label>{t('견적과 체결 원본 JSON(선택, 2개)','Quote and fill JSON (optional, 2 files)')}<input type="file" multiple ref={records} accept=".json"
           onChange={e=>{clear();setHasRecords(!!e.target.files?.length)}}/></label>
+        <label>{t('이벤트 사용 대장 JSON(선택, 사본 여러 개 가능)','Event claim register JSON (optional, several copies)')}<input type="file" multiple ref={registers} accept=".json"
+          onChange={e=>{clear();setHasRegister(!!e.target.files?.length)}}/></label>
+        <label><span>{t('조직 ID','Organization ID')}<small> {t('대장을 쓸 때 필수','required with a register')}</small></span><input required={hasRegister} spellCheck={false} name="organization" maxLength={48}
+          value={organization} onChange={e=>{clear();setOrganization(e.target.value)}}/></label>
       </div>
       <div className="pay-tabs"><button disabled={busy} className="pay-main">{busy?t('파일 확인 중','Reading files'):t('내 기기에서 비교','Compare locally')}</button>
       <button type="button" onClick={()=>choose(4)}>{t('모두 지우기','Clear all')}</button></div>
@@ -113,7 +154,19 @@ export default function Payout({ko}:{ko:boolean}){
       <small>{t('단위는 USDC입니다. 음수는 오른쪽 금액이 더 크다는 뜻입니다.','All values in USDC. Negative differences mean the second amount is larger.')}</small>
       <div className="pay-count">{t('이체','Events')} {result.unique}　·　{t('제외한 중복','Duplicates omitted')} {result.duplicates}　·　{t('제출한 이력','Prior rows')} {result.priorRows}</div></>}
       <p className="pay-note">{messages[reason]??t('명세의 네트워크, 주소, 로그 순번, 수량을 이체 파일과 다시 대조하세요.','Check the network, addresses, event index and amount against the files.')} <small>{reason}</small></p>
+      {result.claims&&<div className="pay-claims">
+        <div className="pay-count">{t('대장','Register')}　{([[t('명세 이체','Listed'),result.claims.events],[t('새로 기록','Recorded now'),result.claims.recorded],
+          [t('다른 주문과 겹침','Held by another order'),result.claims.contested],[t('명세에서 빠진 기존 기록','Listed before, missing now'),result.claims.stale]] as [string,number][])
+          .map(([name,n],i)=><span key={name}>{i?'　·　':''}<span className="pay-unit">{name} {n}</span></span>)}</div>
+        <small>{t('이 주문 지문','This order')} {short(result.claims.order)}{result.claims.others.length>0&&<>　·　{t('겹친 주문 지문','Other orders')} {result.claims.others.map(short).join(', ')}</>}</small>
+        {result.claims.recorded||result.claims.copies>1?
+        <button onClick={()=>download(registerName,result.claims!.register)}>{result.claims.recorded?t('갱신한 대장 저장','Save the updated register'):t('합친 대장 저장','Save the merged register')}</button>:
+        <small>{t('이 주문의 기록이 이미 대장에 있습니다. 대장은 그대로입니다.','This order is already recorded. The register is unchanged.')}</small>}
+      </div>}
       <button onClick={()=>download('NEXTON_Payout_Counts.json',JSON.stringify(countReport(result),null,2))}>{t('금액과 주소를 뺀 집계 저장','Save counts without amounts or addresses')}</button></>}
+      {!result&&note&&<p className="pay-note">{note.code?<>{messages[note.code]??messages.REGISTER} <small>{note.code}</small></>:
+        note.released?t(`이 주문의 사용 기록 ${note.released}건을 취소로 표시한 대장을 저장했습니다. 다음 검토에는 이 파일을 쓰세요.`,`Saved the register with ${note.released} claim${note.released>1?'s':''} of this order released. Use this file for the next review.`):
+        t('이 대장에는 이 조직 ID와 주문 번호로 남은 사용 기록이 없습니다.','This register holds no open claim for this organization and order.')}</p>}
     </section>
     <p className="pay-foot">{t('현재 탭에서만 계산합니다. 파일의 출처와 최종 입금 여부는 확인하지 않습니다. 지급이나 재지급을 승인하지 않습니다.','Calculations stay in this tab. File provenance and final settlement remain unverified. No payment or reissue is authorized.')}</p>
   </main>

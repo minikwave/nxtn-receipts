@@ -26,4 +26,7 @@
 .pay-count{margin:8px 0;font-size:14px}
 .pay p.pay-note{padding:14px 16px;border-radius:10px;background:var(--nx-panel-strong);max-width:none;font-size:16px;margin:16px 0}
 .pay p.pay-note small{display:block;margin-top:5px;font-size:12px}
+.pay-claims{display:grid;gap:8px;justify-items:start;margin:4px 0 16px;padding:12px 16px;border:1px solid var(--nx-border);border-radius:10px}
+.pay-claims .pay-count{margin:0}
+.pay-unit{white-space:nowrap}
 @media(max-width:620px){.pay-fields,.pay-totals{grid-template-columns:minmax(0,1fr);gap:10px}.pay-totals div{display:flex;justify-content:space-between;align-items:center;gap:10px}.pay strong{max-width:58%;text-align:right}.pay-source,.pay form,.pay-output{padding:15px}.pay-tabs button{flex:auto;font-size:14px;padding:9px 10px}.pay input{font-size:16px}.pay dl{font-size:15px}}
