@@ -1,5 +1,9 @@
 # NEXTON V2 / NXTN
 
+## 2.8 · Payout review
+
+Open `/payout` or `/payout?lang=ko`. One order of native USDC on Base, Arbitrum One or OP Mainnet is checked in the browser against its payout CSV and the transfer files: the quote difference is kept apart from the payout-stage difference, and every split transfer must be listed in the CSV. Gross quote, fee and swap output can be typed or taken from a separate quote record and fill record. An optional event claim register holds an order whose transfer another order already listed. A held review shows the CSV rows and receipt files behind each reason on screen, and warns when PRIOR rows or a register are missing. The page makes no network request, and its saved counts carry no amounts, addresses, row numbers or file positions. The details are in the payout sections below. Nothing on the page authorizes a payment.
+
 ## 2.7 · Historical pool comparison and replay
 
 Open `/inspect` or `/inspect?lang=ko`. The browser compares two Uniswap V3 fee tiers at a fixed BSC block and tests an optional minimum output in the correct token. The USDT symbol here refers to the 18-decimal Binance-Peg token on this network. The two directions have separate size lists. The comparison excludes gas and additional market movement. This page makes no RPC calls.

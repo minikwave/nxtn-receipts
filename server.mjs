@@ -42,7 +42,7 @@ export function serve(){
   const path=req.url.split('?')[0];
   if(path==='/health'){
     res.writeHead(200,{'Content-Type':'application/json'});
-    return res.end(JSON.stringify({product:'NEXTON',displayName:'NEXTON V2 / NXTN',tool:'Receipts',mode:'read-only',version:'2.7',inspect:'offline-replay',quotes:'opt-in-read-only',engine:'offline-replay',release}));
+    return res.end(JSON.stringify({product:'NEXTON',displayName:'NEXTON V2 / NXTN',tool:'Receipts',mode:'read-only',version:'2.8',payout:'offline-review',inspect:'offline-replay',quotes:'opt-in-read-only',engine:'offline-replay',release}));
   }
   if(['/bnb/','/base/','/arbitrum/','/optimism/','/docs/','/project/','/review/','/batch/','/payout/','/orders/','/engine/','/quotes/','/inspect/','/recheck/','/research/compare/'].includes(path)){
     const query=new URLSearchParams(req.url.slice(req.url.indexOf('?')+1));
