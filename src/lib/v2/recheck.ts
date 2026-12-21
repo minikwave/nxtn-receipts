@@ -17,7 +17,7 @@ export type Pending={record:RecordV1; order:Order};
 function ensure(x:unknown, reason='INVALID_FILE'):asserts x {
   if(!x)throw Error(reason);
 }
-function validTime(t:string){
+export function validTime(t:string){
   if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3,6}(Z|\+00:00)$/.test(t))return false;
   const n=Date.parse(t);
   return Number.isFinite(n)&&new Date(n).toISOString().slice(0,23)===t.slice(0,23);

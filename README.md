@@ -145,3 +145,21 @@ Reopening accepts the app's compact and formatted exports, with up to 16 KiB per
 A repeated property or a numeric token that changes when parsed and re-serialized
 causes rejection. A successful replay verifies the stored calculation against the built-in
 catalog. It cannot verify receipt, execution or identity.
+
+## Payout review · quote and fill records
+
+`/payout` separates the quote difference from the payout-stage difference for one order of native USDC on Base, Arbitrum One or OP Mainnet. The gross quote, the agreed fee and the gross swap output used to be typed by the reviewer. They can now come from two separate files: a quote record saved from the order system and a fill record saved from the venue or pool. Save the blank templates from the page, fill them and add both files next to the payout CSV and the transfer files.
+
+| Check | Withheld as |
+| --- | --- |
+| Both records name the order of the payout CSV | `RECORD_ORDER` |
+| Both are on the payout network and output its native USDC; a quote on another network is never joined to a USDC payout | `RECORD_NETWORK` |
+| USDC has 6 decimals in both; the input asset contract and decimals agree | `RECORD_UNITS` |
+| The fill falls inside the quote's issue and expiry times, to the microsecond | `EXPIRED` |
+| The fill used the whole quoted input and is not flagged partial | `PARTIAL`, `RECORD_INPUT` |
+| The fee is deducted once from the output asset (or there is no fee) | `FEE_MODE` |
+| The fill amount is gross of the fee, so the fee is not deducted twice | `FEE_TWICE` |
+| Any amount typed as well matches the records exactly | `TERMS_MISMATCH` |
+| Each file is flat ASCII JSON with exactly its template keys, up to 4 KiB, one quote and one fill | `RECORD` |
+
+The result and the saved counts say whether the terms were typed (`MANUAL`) or taken from checked records (`RECORDS`). Neither proves who wrote the files or that they are true; the counts keep `authenticated: false` and `mayPay: false`. Gas paid in another asset, conversions, partial fills and fees taken from the input stay outside this calculation.
