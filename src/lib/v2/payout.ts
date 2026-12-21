@@ -3,8 +3,10 @@
 import {decimal, validate} from './receipt-check.ts'
 import {readTransfer, utcInstant} from './recheck.ts'
 import {orders19, reconcile19, schema, limits} from './orders.ts'
+import {linkExecution, maxRecordBytes} from './execution.ts'
 
 export const payoutSchema='order_id,sender,'+schema
+// gross, fee and swap may stay empty when quote and fill records supply them.
 export type Terms={orderId:string; gross:string; fee:string; swap:string}
 export const maxLedgerBytes=limits.orders
 export const maxFileCount=limits.files
@@ -31,13 +33,18 @@ function totals(terms:Terms,paid:bigint) {
     finding:residual>0n?'TRACE_PAYOUT':residual<0n?'EXCESS_TRANSFER':swapDelta!==0n?'REVIEW_TERMS':'CHECK_LEDGER'}
 }
 type Origin='LOCAL_INPUT'|'SIMULATED'
-export type Result={origin:Origin; files:number; unique:number; duplicates:number; priorRows:number;
+// MANUAL: amounts typed by the reviewer. RECORDS: taken from a quote file and a fill file that passed
+// the format, time, unit and fee checks. Neither says the source is authentic.
+export type TermsInput='MANUAL'|'RECORDS'|'SIMULATED'
+export type Result={origin:Origin; termsInput:TermsInput; files:number; unique:number; duplicates:number; priorRows:number;
   reason:string; values:ReturnType<typeof totals>|null}
-function hold(origin:Origin,reason:string,files=0):Result {
-  return {origin,reason,files,unique:0,duplicates:0,priorRows:0,values:null}
+function hold(origin:Origin,reason:string,files=0,termsInput:TermsInput=origin==='SIMULATED'?'SIMULATED':'MANUAL'):Result {
+  return {origin,termsInput,reason,files,unique:0,duplicates:0,priorRows:0,values:null}
 }
-export function reviewPayout(terms:Terms,csv:string,files:string[]):Result {
+export const recordCount=2
+export function reviewPayout(terms:Terms,csv:string,files:string[],executionRecords:string[]=[]):Result {
   const count=Array.isArray(files)?files.length:0
+  const termsInput:TermsInput=Array.isArray(executionRecords)&&executionRecords.length?'RECORDS':'MANUAL'
   try{
     guard(id(terms.orderId),'ORDER_ID')
     guard(typeof csv==='string'&&csv.length<=maxLedgerBytes&&new TextEncoder().encode(csv).length<=maxLedgerBytes,'LEDGER')
@@ -61,6 +68,13 @@ export function reviewPayout(terms:Terms,csv:string,files:string[]):Result {
     guard([10,8453,42161].includes(first.chain)&&first.asset==='USDC','ASSET')
     guard(list.every(x=>x.order.chain===first.chain&&x.order.asset==='USDC'&&
       x.order.recipient.toLowerCase()===first.recipient.toLowerCase()),'MIXED')
+    let used=terms
+    if(termsInput==='RECORDS'){
+      // The records must belong to this order and this USDC network. Typed amounts, if any, must agree.
+      const linked=linkExecution(executionRecords,{orderId:terms.orderId,chainId:first.chain})
+      for(const k of ['gross','fee','swap'] as const)if(terms[k]!=='')guard(units(terms[k])===units(linked[k]),'TERMS_MISMATCH')
+      used={...terms,...linked}
+    }
     const report=reconcile19(ledger,files)
     guard(!report.summary.fileReview.conflictingFiles&&!report.blockGroups.length,'CONFLICT')
     guard(!report.excludedFiles.length,'EXCLUDED')
@@ -83,14 +97,15 @@ export function reviewPayout(terms:Terms,csv:string,files:string[]):Result {
       // reconcile19 already checked all copies. Count each instructed event once.
       paid+=validate(list[i].order).units
     }
-    const values=totals(terms,paid)
-    return {origin:'LOCAL_INPUT',files:count,unique:list.length,duplicates:count-list.length,
+    const values=totals(used,paid)
+    return {origin:'LOCAL_INPUT',termsInput,files:count,unique:list.length,duplicates:count-list.length,
       priorRows:saved,reason:count>list.length?'REPEATED':values.finding,values}
   }catch(err){
     const reason=err instanceof Error?err.message:''
     const known=['ORDER_ID','LEDGER','COUNT','SENDER','PRIOR','ASSET','MIXED','CONFLICT','EXCLUDED','UNPAIRED',
-      'REUSED','MISSING','POSITION','NETWORK','RECIPIENT','QUANTITY','AMOUNT','FILE','CONTRACT','INDEX','HASH']
-    return hold('LOCAL_INPUT',known.includes(reason)?reason:'LEDGER',count)
+      'REUSED','MISSING','POSITION','NETWORK','RECIPIENT','QUANTITY','AMOUNT','FILE','CONTRACT','INDEX','HASH',
+      'RECORD','RECORD_ORDER','RECORD_NETWORK','RECORD_UNITS','RECORD_INPUT','PARTIAL','EXPIRED','FEE_MODE','FEE_TWICE','TERMS_MISMATCH']
+    return hold('LOCAL_INPUT',known.includes(reason)?reason:'LEDGER',count,termsInput)
   }
 }
 
@@ -99,23 +114,27 @@ export function samplePayout(index:number):Result{
   if(index===3)return hold('SIMULATED','CONFLICT',2)
   guard([0,1,2].includes(index),'SAMPLE')
   const values=totals({orderId:'EXAMPLE',gross:'10000',fee:'5',swap:'9988'},units(index===1?'9983':'9977'))
-  return {origin:'SIMULATED',files:index===0?1:2,unique:index===1?2:1,duplicates:index===2?1:0,
+  return {origin:'SIMULATED',termsInput:'SIMULATED',files:index===0?1:2,unique:index===1?2:1,duplicates:index===2?1:0,
     priorRows:0,reason:index===2?'REPEATED':values.finding,values}
 }
 export function countReport(r:Result){
-  return {version:1,source:r.origin,review:'HUMAN_REQUIRED',files:r.files,
+  return {version:1,source:r.origin,terms:r.termsInput,review:'HUMAN_REQUIRED',files:r.files,
     matchedEvents:r.values?r.unique:null,duplicateFiles:r.values?r.duplicates:null,
     reason:r.reason,authenticated:false,settlement:false,mayPay:false}
 }
 export async function readPayoutFiles(terms:Terms,ledger:Pick<File,'size'|'text'>,
-  selected:Pick<File,'size'|'text'>[],current:()=>boolean):Promise<Result|null>{
-  const input={...terms},files=[...selected]
+  selected:Pick<File,'size'|'text'>[],current:()=>boolean,recordFiles:Pick<File,'size'|'text'>[]=[]):Promise<Result|null>{
+  const input={...terms},files=[...selected],kept=[...recordFiles]
+  const termsInput:TermsInput=kept.length?'RECORDS':'MANUAL'
   try{
     if(!current())return null
     guard(ledger.size>0&&ledger.size<=maxLedgerBytes,'LEDGER')
     guard(files.length>=1&&files.length<=maxFileCount&&files.every(f=>f.size>0&&f.size<=maxFileBytes),'FILE')
-    const csv=await ledger.text(),raw:string[]=[]
+    if(kept.length&&!(kept.length===recordCount&&kept.every(f=>f.size>0&&f.size<=maxRecordBytes)))
+      return current()?hold('LOCAL_INPUT','RECORD',files.length,termsInput):null
+    const csv=await ledger.text(),raw:string[]=[],records:string[]=[]
     for(const f of files){if(!current())return null;raw.push(await f.text())}
-    return current()?reviewPayout(input,csv,raw):null
-  }catch{return current()?hold('LOCAL_INPUT','FILE',files.length):null}
+    for(const f of kept){if(!current())return null;records.push(await f.text())}
+    return current()?reviewPayout(input,csv,raw,records):null
+  }catch{return current()?hold('LOCAL_INPUT','FILE',files.length,termsInput):null}
 }

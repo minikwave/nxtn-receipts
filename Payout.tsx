@@ -1,5 +1,6 @@
 import {useRef,useState} from 'react'
 import {readPayoutFiles, samplePayout, countReport, payoutSchema} from './src/lib/v2/payout'
+import {recordTemplate} from './src/lib/v2/execution'
 import type {Result,Terms} from './src/lib/v2/payout'
 import './payout.css'
 
@@ -17,8 +18,9 @@ export default function Payout({ko}:{ko:boolean}){
   const [terms,setTerms]=useState<Terms>(blank)
   const [result,setResult]=useState<Result|null>(samplePayout(0))
   const [busy,setBusy]=useState(false)
+  const [hasRecords,setHasRecords]=useState(false)
   const seq=useRef(0)
-  const ledger=useRef<HTMLInputElement>(null),files=useRef<HTMLInputElement>(null)
+  const ledger=useRef<HTMLInputElement>(null),files=useRef<HTMLInputElement>(null),records=useRef<HTMLInputElement>(null)
   function clear(){
     seq.current++
     setBusy(false);setResult(null)
@@ -28,13 +30,16 @@ export default function Payout({ko}:{ko:boolean}){
     if(index<4)setResult(samplePayout(index))
     if(ledger.current)ledger.current.value=''
     if(files.current)files.current.value=''
+    if(records.current)records.current.value=''
+    setHasRecords(false)
   }
   async function run(){
     const entry=ledger.current?.files?.[0]
     if(!entry)return
     const current=++seq.current
     setBusy(true);setResult(null)
-    const output=await readPayoutFiles(terms,entry,Array.from(files.current?.files??[]),()=>seq.current===current)
+    const output=await readPayoutFiles(terms,entry,Array.from(files.current?.files??[]),()=>seq.current===current,
+      Array.from(records.current?.files??[]))
     if(current===seq.current){setBusy(false);setResult(output)}
   }
   const modes=[t('기본 사례','Initial case'),t('분할 지급','Split payout'),t('중복 기록','Repeated file'),t('기록 불일치','Conflicting files'),t('내 파일 검토','Local files')]
@@ -56,7 +61,17 @@ export default function Payout({ko}:{ko:boolean}){
     REUSED:t('한 이체를 여러 행에 배정했습니다. 지급 명세를 확인하세요.','A transfer is allocated more than once. Review the instructions.'),
     LEDGER:t('CSV 열 순서와 각 행의 형식을 확인하세요.','Check the CSV header and row format.'),
     AMOUNT:t('금액은 소수점 여섯 자리까지 입력하세요. 수수료 차감 후 금액도 확인하세요.','Use up to six decimal places and check the amounts after the fee.'),
-    FILE:t('파일 수, 크기, Receipts v1 형식을 확인하세요.','Check file size, count and Receipts v1 format.')
+    FILE:t('파일 수, 크기, Receipts v1 형식을 확인하세요.','Check file size, count and Receipts v1 format.'),
+    RECORD:t('견적 원본 1개와 체결 원본 1개를 양식 그대로 넣으세요. 파일당 4 KiB 이하입니다.','Add one QUOTE and one FILL record in the template format, up to 4 KiB each.'),
+    RECORD_ORDER:t('견적이나 체결 원본이 다른 주문의 기록입니다.','The quote or fill belongs to another order.'),
+    RECORD_NETWORK:t('견적이나 체결의 네트워크 또는 출력 자산이 지급 USDC와 다릅니다. 다른 네트워크의 기록은 같은 거래로 잇지 않습니다.','The quote or fill is on another network or output asset than the USDC payout. Records from another network are never joined.'),
+    RECORD_UNITS:t('견적과 체결의 자산 계약이나 소수 자릿수가 서로 다릅니다.','The quote and fill disagree on an asset contract or its decimals.'),
+    RECORD_INPUT:t('체결에 쓴 입력 수량이 견적보다 큽니다. 다른 주문이 섞였는지 확인하세요.','The fill used more input than the quote. Check for another order.'),
+    PARTIAL:t('부분 체결입니다. 남은 수량의 처리 기록과 함께 따로 검토하세요.','This is a partial fill. Review it together with the rest of the order.'),
+    EXPIRED:t('견적 유효 시간 밖에서 체결됐습니다. 약정이 그대로 유효했는지 먼저 확인하세요.','The fill falls outside the quote validity window. Check whether the terms still applied.'),
+    FEE_MODE:t('수수료가 출력 자산에서 한 번 공제되는 경우만 계산합니다.','Only a fee deducted once from the output asset can be calculated here.'),
+    FEE_TWICE:t('체결 금액이 이미 수수료를 뺀 값입니다. 다시 빼면 수수료가 두 번 공제되므로 보류합니다.','The fill amount is already net of the fee. Deducting it again would count the fee twice.'),
+    TERMS_MISMATCH:t('직접 입력한 금액이 견적이나 체결 원본과 다릅니다. 입력을 지우거나 원본을 확인하세요.','The typed amounts differ from the quote or fill records. Clear them or check the records.')
   }
   const v=result?.values
   const example=mode!==4
@@ -76,16 +91,23 @@ export default function Payout({ko}:{ko:boolean}){
         <p>{t('기본 USDC · Base, Arbitrum One, OP Mainnet 중 한 네트워크, 한 수취인. CHECK 최대 50행, PRIOR 최대 500행. CSV 한 개와 이체 JSON 1~50개를 선택하세요. 파일당 최대 16 KiB입니다.','Use native USDC on a single supported chain with one recipient. Base, Arbitrum One and OP Mainnet are supported. Up to 50 CHECK and 500 PRIOR rows. Choose one CSV and 1–50 JSON receipts up to 16 KiB each.')}</p>
         <button type="button" onClick={()=>download('NEXTON_Payout_Template.csv',payoutSchema+'\n')}>{t('빈 CSV 저장','Save blank CSV')}</button>
       </details>
-      <div className="pay-fields">{fields.map(([name,label])=><label key={name}>{label}<input required spellCheck={false} name={name} maxLength={name==='orderId'?48:85}
+      <details><summary>{t('견적과 체결 원본(선택)','Quote and fill records (optional)')}</summary>
+        <p>{t('주문 시스템의 견적 기록과 거래소나 풀의 체결 기록을 각각 양식으로 저장해 함께 넣으면, 금액을 직접 입력하지 않고 원본에서 가져옵니다. 주문 번호, 네트워크, 자산 계약과 소수 자릿수, 입력 수량, 발급과 만료와 체결 시각, 수수료 공제 방식, 부분 체결 여부를 확인하고, 맞지 않으면 합계를 보류합니다. 파일의 진위는 확인하지 않습니다.','Save the quote from your order system and the fill from the venue in these templates. Amounts then come from the records instead of typing. The order ID, network, asset contracts and decimals, input amount, issue, expiry and fill times, fee method and partial fills are checked, and totals are withheld on any mismatch. Authenticity is not verified.')}</p>
+        <div className="pay-tabs"><button type="button" onClick={()=>download('NEXTON_Quote_Record.json',recordTemplate('QUOTE')+'\n')}>{t('빈 견적 양식 저장','Save blank quote')}</button>
+        <button type="button" onClick={()=>download('NEXTON_Fill_Record.json',recordTemplate('FILL')+'\n')}>{t('빈 체결 양식 저장','Save blank fill')}</button></div>
+      </details>
+      <div className="pay-fields">{fields.map(([name,label])=><label key={name}>{label}{name!=='orderId'&&hasRecords&&<small> {t('원본에서 가져옴','from the records')}</small>}<input required={name==='orderId'||!hasRecords} spellCheck={false} name={name} maxLength={name==='orderId'?48:85}
         inputMode={name==='orderId'?'text':'decimal'} value={terms[name]} onChange={e=>{clear();setTerms({...terms,[name]:e.target.value})}}/></label>)}
         <label>{t('지급 명세 CSV','Payout CSV')}<input type="file" required ref={ledger} accept=".csv" onChange={clear}/></label>
         <label>{t('이체 기록 JSON','Receipt JSON files')}<input type="file" required multiple ref={files} accept=".json" onChange={clear}/></label>
+        <label>{t('견적과 체결 원본 JSON(선택, 2개)','Quote and fill JSON (optional, 2 files)')}<input type="file" multiple ref={records} accept=".json"
+          onChange={e=>{clear();setHasRecords(!!e.target.files?.length)}}/></label>
       </div>
       <div className="pay-tabs"><button disabled={busy} className="pay-main">{busy?t('파일 확인 중','Reading files'):t('내 기기에서 비교','Compare locally')}</button>
       <button type="button" onClick={()=>choose(4)}>{t('모두 지우기','Clear all')}</button></div>
     </form>}
     <section aria-live="polite" aria-atomic="true" className="pay-output">
-      {result&&<><h2>{v?t('주문 검토 결과','Review results'):t('합계를 보류했습니다','Totals withheld')}　<small>{example?t('가상','Simulated'):t('입력 자료 · 출처 미검증','Local · Unverified')}</small></h2>
+      {result&&<><h2>{v?t('주문 검토 결과','Review results'):t('합계를 보류했습니다','Totals withheld')}　<small>{example?t('가상','Simulated'):result.termsInput==='RECORDS'?t('견적과 체결 원본 대조, 출처 미검증','Quote and fill records checked, source unverified'):t('직접 입력, 출처 미검증','Typed terms, source unverified')}</small></h2>
       {v&&<><div className="pay-totals">{[v.promised,v.paid,v.delta].map((val,i)=><div key={i}>{labels[i]}<strong>{format(val)}</strong></div>)}</div>
       <dl>{[[t('견적 − 교환 결과','Quote minus swap'),v.swapDelta],[t('수수료 차감 후 교환액','Swap after fee'),v.net],[t('수수료 차감 후 교환액 − 이체 합계','Net swap minus transfers'),v.residual]].map(([name,val])=><div key={name}><dt>{name}</dt><dd>{format(val)}</dd></div>)}</dl>
       <small>{t('단위는 USDC입니다. 음수는 오른쪽 금액이 더 크다는 뜻입니다.','All values in USDC. Negative differences mean the second amount is larger.')}</small>
