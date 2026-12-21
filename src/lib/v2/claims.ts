@@ -103,20 +103,23 @@ function standing(r:Register){
   }
   return {top,byEvent}
 }
-export type ClaimCheck={next:Register; order:string; events:number; recorded:number; contested:number; stale:number; others:string[]}
+// contestedIdentities stays in memory for the reviewer's screen. The register never holds it.
+export type ClaimCheck={next:Register; order:string; events:number; recorded:number; contested:number; stale:number; others:string[];
+  contestedIdentities:string[]}
 // identities are chain:hash:index keys of the CHECK rows of one order. The order's claims are
 // added whatever the outcome, so a second order listing the same event is held, and so is this
 // one when it is reviewed again with the merged register.
 export function checkClaims(r:Register,organization:string,orderId:string,identities:string[]):ClaimCheck{
   const mine=orderPrint(r.register,organization,orderId)
   const {top,byEvent}=standing(r)
-  const prints=[...new Set(identities)].map(identity=>eventPrint(r.register,identity))
-  const added:ClaimEntry[]=[],others=new Set<string>()
+  const unique=[...new Set(identities)]
+  const prints=unique.map(identity=>eventPrint(r.register,identity))
+  const added:ClaimEntry[]=[],others=new Set<string>(),contestedIdentities:string[]=[]
   let contested=0
-  for(const event of prints){
+  for(const [k,event] of prints.entries()){
     const holders=byEvent.get(event)??new Map<string,number>()
     const rivals=[...holders.keys()].filter(o=>o!==mine)
-    if(rivals.length){contested++;rivals.forEach(o=>others.add(o))}
+    if(rivals.length){contested++;rivals.forEach(o=>others.add(o));contestedIdentities.push(unique[k])}
     if(!holders.has(mine)){
       const round=(top.get(event+':'+mine)??0)+1
       must(round<=claimLimits.rounds,'REGISTER_FULL')
@@ -130,7 +133,7 @@ export function checkClaims(r:Register,organization:string,orderId:string,identi
   for(const [event,holders] of byEvent)if(holders.has(mine)&&!listed.has(event))stale++
   const next:Register={...r,entries:[...r.entries,...added]}
   must(next.entries.length<=claimLimits.entries,'REGISTER_FULL')
-  return {next,order:mine,events:prints.length,recorded:added.length,contested,stale,others:[...others].sort()}
+  return {next,order:mine,events:prints.length,recorded:added.length,contested,stale,others:[...others].sort(),contestedIdentities}
 }
 // Cancelling an order releases every claim it holds. Reviewing it again opens a new round.
 export function releaseOrder(r:Register,organization:string,orderId:string){
