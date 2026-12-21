@@ -163,3 +163,18 @@ catalog. It cannot verify receipt, execution or identity.
 | Each file is flat ASCII JSON with exactly its template keys, up to 4 KiB, one quote and one fill | `RECORD` |
 
 The result and the saved counts say whether the terms were typed (`MANUAL`) or taken from checked records (`RECORDS`). Neither proves who wrote the files or that they are true; the counts keep `authenticated: false` and `mayPay: false`. Gas paid in another asset, conversions, partial fills and fees taken from the input stay outside this calculation.
+
+## Payout review · event claim register
+
+A payout review looks at one order. On its own it cannot see that a second order, perhaps reviewed by someone else at the same moment, lists the same transfer as its payout. The optional event claim register closes that gap. Save a new register from `/payout`, then add it, with an organization ID, to each review.
+
+| Situation | Result |
+| --- | --- |
+| A transfer listed by this order is held by another order | Both orders are withheld as `CLAIMED`. This order's claim is still recorded, so the other order is held too when it is reviewed with the saved register |
+| The same order is reviewed again with the same instructions | Nothing is added and the saved register is byte for byte the same (`RETRY`) |
+| Two reviewers save copies at the same time | Select every copy together. Identical copies merge into one; claims made separately become visible only once the copies are merged |
+| The order is cancelled and resumed | "Save the register with this order cancelled" writes a release for each claim. The next review opens a new round and is checked again |
+| The order no longer lists a transfer it listed before | Withheld as `CLAIM_CHANGED` until the order is cancelled and reviewed again |
+| Two organizations use the same order ID | The organization ID is part of the order fingerprint, so they are two orders |
+
+The register stores fingerprints only: SHA-256 of `NEXTON_EVENT_CLAIMS_V1`, the kind (`EVENT` or `ORDER`), the register's random ID and the value, one per line. No order ID, organization ID, hash, address or amount is written. Anyone who holds the register and knows a value can still test a fingerprint, so keep the register within the reviewing team. Only the exact text the page writes is accepted (`REGISTER`), copies of different registers are never merged (`REGISTER_MISMATCH`), and the saved counts carry claim counts without fingerprints. A register records what each order asserted. It does not prove who owns a transfer, and it never makes a payout, reissue or settlement decision: the file keeps `mayPay: false`.

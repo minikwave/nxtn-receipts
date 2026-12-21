@@ -4,6 +4,7 @@ import {decimal, validate} from './receipt-check.ts'
 import {readTransfer, utcInstant} from './recheck.ts'
 import {orders19, reconcile19, schema, limits} from './orders.ts'
 import {linkExecution, maxRecordBytes} from './execution.ts'
+import {mergeRegisters, checkClaims, writeRegister, claimLimits} from './claims.ts'
 
 export const payoutSchema='order_id,sender,'+schema
 // gross, fee and swap may stay empty when quote and fill records supply them.
@@ -36,15 +37,26 @@ type Origin='LOCAL_INPUT'|'SIMULATED'
 // MANUAL: amounts typed by the reviewer. RECORDS: taken from a quote file and a fill file that passed
 // the format, time, unit and fee checks. Neither says the source is authentic.
 export type TermsInput='MANUAL'|'RECORDS'|'SIMULATED'
+// Optional event claim register (claims.ts). organization separates equal order IDs issued by
+// different teams or merchants. Several copies of one register are merged before the check.
+export type ClaimInput={organization:string; registers:string[]}
+// CLEAR: new claims recorded. RETRY: this order already held every listed event.
+// CONTESTED: another order holds a listed event. CHANGED: this order holds events it no longer lists.
+// copies: register files merged for this review. register: the merged text with this order's new claims.
+export type ClaimResult={state:'CLEAR'|'RETRY'|'CONTESTED'|'CHANGED'; events:number; recorded:number;
+  contested:number; stale:number; order:string; others:string[]; copies:number; register:string}
 export type Result={origin:Origin; termsInput:TermsInput; files:number; unique:number; duplicates:number; priorRows:number;
-  reason:string; values:ReturnType<typeof totals>|null}
-function hold(origin:Origin,reason:string,files=0,termsInput:TermsInput=origin==='SIMULATED'?'SIMULATED':'MANUAL'):Result {
-  return {origin,termsInput,reason,files,unique:0,duplicates:0,priorRows:0,values:null}
+  reason:string; values:ReturnType<typeof totals>|null; claims:ClaimResult|null}
+function hold(origin:Origin,reason:string,files=0,termsInput:TermsInput=origin==='SIMULATED'?'SIMULATED':'MANUAL',
+  claims:ClaimResult|null=null):Result {
+  return {origin,termsInput,reason,files,unique:0,duplicates:0,priorRows:0,values:null,claims}
 }
 export const recordCount=2
-export function reviewPayout(terms:Terms,csv:string,files:string[],executionRecords:string[]=[]):Result {
+export function reviewPayout(terms:Terms,csv:string,files:string[],executionRecords:string[]=[],
+  claimInput:ClaimInput|null=null):Result {
   const count=Array.isArray(files)?files.length:0
   const termsInput:TermsInput=Array.isArray(executionRecords)&&executionRecords.length?'RECORDS':'MANUAL'
+  let claims:ClaimResult|null=null
   try{
     guard(id(terms.orderId),'ORDER_ID')
     guard(typeof csv==='string'&&csv.length<=maxLedgerBytes&&new TextEncoder().encode(csv).length<=maxLedgerBytes,'LEDGER')
@@ -68,6 +80,16 @@ export function reviewPayout(terms:Terms,csv:string,files:string[],executionReco
     guard([10,8453,42161].includes(first.chain)&&first.asset==='USDC','ASSET')
     guard(list.every(x=>x.order.chain===first.chain&&x.order.asset==='USDC'&&
       x.order.recipient.toLowerCase()===first.recipient.toLowerCase()),'MIXED')
+    if(claimInput){
+      // Record this order's events before any other check, so a later order that lists the same
+      // event is held even when this review stops for another reason.
+      const c=checkClaims(mergeRegisters(claimInput.registers),claimInput.organization,terms.orderId,list.map(x=>x.identity))
+      claims={state:c.contested?'CONTESTED':c.stale?'CHANGED':c.recorded?'CLEAR':'RETRY',events:c.events,recorded:c.recorded,
+        contested:c.contested,stale:c.stale,order:c.order,others:c.others,copies:claimInput.registers.length,
+        register:writeRegister(c.next)}
+      guard(!c.contested,'CLAIMED')
+      guard(!c.stale,'CLAIM_CHANGED')
+    }
     let used=terms
     if(termsInput==='RECORDS'){
       // The records must belong to this order and this USDC network. Typed amounts, if any, must agree.
@@ -99,13 +121,14 @@ export function reviewPayout(terms:Terms,csv:string,files:string[],executionReco
     }
     const values=totals(used,paid)
     return {origin:'LOCAL_INPUT',termsInput,files:count,unique:list.length,duplicates:count-list.length,
-      priorRows:saved,reason:count>list.length?'REPEATED':values.finding,values}
+      priorRows:saved,reason:count>list.length?'REPEATED':values.finding,values,claims}
   }catch(err){
     const reason=err instanceof Error?err.message:''
     const known=['ORDER_ID','LEDGER','COUNT','SENDER','PRIOR','ASSET','MIXED','CONFLICT','EXCLUDED','UNPAIRED',
       'REUSED','MISSING','POSITION','NETWORK','RECIPIENT','QUANTITY','AMOUNT','FILE','CONTRACT','INDEX','HASH',
-      'RECORD','RECORD_ORDER','RECORD_NETWORK','RECORD_UNITS','RECORD_INPUT','PARTIAL','EXPIRED','FEE_MODE','FEE_TWICE','TERMS_MISMATCH']
-    return hold('LOCAL_INPUT',known.includes(reason)?reason:'LEDGER',count,termsInput)
+      'RECORD','RECORD_ORDER','RECORD_NETWORK','RECORD_UNITS','RECORD_INPUT','PARTIAL','EXPIRED','FEE_MODE','FEE_TWICE','TERMS_MISMATCH',
+      'CLAIMED','CLAIM_CHANGED','REGISTER','REGISTER_MISMATCH','REGISTER_FULL','ORG']
+    return hold('LOCAL_INPUT',known.includes(reason)?reason:'LEDGER',count,termsInput,claims)
   }
 }
 
@@ -115,16 +138,22 @@ export function samplePayout(index:number):Result{
   guard([0,1,2].includes(index),'SAMPLE')
   const values=totals({orderId:'EXAMPLE',gross:'10000',fee:'5',swap:'9988'},units(index===1?'9983':'9977'))
   return {origin:'SIMULATED',termsInput:'SIMULATED',files:index===0?1:2,unique:index===1?2:1,duplicates:index===2?1:0,
-    priorRows:0,reason:index===2?'REPEATED':values.finding,values}
+    priorRows:0,reason:index===2?'REPEATED':values.finding,values,claims:null}
 }
+// Counts only. Fingerprints and the register itself stay out of the saved counts.
 export function countReport(r:Result){
+  const c=r.claims
   return {version:1,source:r.origin,terms:r.termsInput,review:'HUMAN_REQUIRED',files:r.files,
     matchedEvents:r.values?r.unique:null,duplicateFiles:r.values?r.duplicates:null,
+    claims:c?{state:c.state,events:c.events,recorded:c.recorded,contested:c.contested,stale:c.stale}:null,
     reason:r.reason,authenticated:false,settlement:false,mayPay:false}
 }
+export type ClaimFiles={organization:string; registers:Pick<File,'size'|'text'>[]}
 export async function readPayoutFiles(terms:Terms,ledger:Pick<File,'size'|'text'>,
-  selected:Pick<File,'size'|'text'>[],current:()=>boolean,recordFiles:Pick<File,'size'|'text'>[]=[]):Promise<Result|null>{
+  selected:Pick<File,'size'|'text'>[],current:()=>boolean,recordFiles:Pick<File,'size'|'text'>[]=[],
+  claimFiles:ClaimFiles|null=null):Promise<Result|null>{
   const input={...terms},files=[...selected],kept=[...recordFiles]
+  const claim=claimFiles?{organization:claimFiles.organization,registers:[...claimFiles.registers]}:null
   const termsInput:TermsInput=kept.length?'RECORDS':'MANUAL'
   try{
     if(!current())return null
@@ -132,9 +161,13 @@ export async function readPayoutFiles(terms:Terms,ledger:Pick<File,'size'|'text'
     guard(files.length>=1&&files.length<=maxFileCount&&files.every(f=>f.size>0&&f.size<=maxFileBytes),'FILE')
     if(kept.length&&!(kept.length===recordCount&&kept.every(f=>f.size>0&&f.size<=maxRecordBytes)))
       return current()?hold('LOCAL_INPUT','RECORD',files.length,termsInput):null
-    const csv=await ledger.text(),raw:string[]=[],records:string[]=[]
+    if(claim&&!(claim.registers.length>=1&&claim.registers.length<=claimLimits.files&&
+      claim.registers.every(f=>f.size>0&&f.size<=claimLimits.bytes)))
+      return current()?hold('LOCAL_INPUT','REGISTER',files.length,termsInput):null
+    const csv=await ledger.text(),raw:string[]=[],records:string[]=[],registers:string[]=[]
     for(const f of files){if(!current())return null;raw.push(await f.text())}
     for(const f of kept){if(!current())return null;records.push(await f.text())}
-    return current()?reviewPayout(input,csv,raw,records):null
+    for(const f of claim?.registers??[]){if(!current())return null;registers.push(await f.text())}
+    return current()?reviewPayout(input,csv,raw,records,claim?{organization:claim.organization,registers}:null):null
   }catch{return current()?hold('LOCAL_INPUT','FILE',files.length,termsInput):null}
 }
