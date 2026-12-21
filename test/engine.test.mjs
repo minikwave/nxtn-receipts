@@ -50,3 +50,54 @@ test('endpoint offline and read only',async t=>{
  assert.equal(redirect.headers.get('location'),'/engine?lang=ko');
  assert.equal((await (await fetch(root+'/health')).json()).engine,'offline-replay');
 });
+
+const original=JSON.stringify(exportReplay(first,zero));
+for(const [label,key,replacement] of [
+ ['execution','"executed":false','"executed":true,"executed":false'],
+ ['same flag','"settled":false','"settled":false,"settled":false'],
+ ['escaped key','"settled":false','"sett\\u006ced":true,"settled":false'],
+ ['nested gas','"gasA":"0"','"gasA":"1","gasA":"0"'],
+ ['quote result','"result":','"result":"1","result":'],
+ ['numeric underflow','"stress":0','"stress":1e-999'],
+ ['negative zero','"stress":0','"stress":-0'],
+ ['decimal fee','"fee":100,','"fee":100.0000000000000001,']
+])test('pause ambiguous file '+label,()=>{
+ const changed=original.replace(key,replacement);
+ assert.notEqual(changed,original);
+ assert.equal(JSON.stringify(JSON.parse(changed)),original);
+ assert.throws(()=>reopen(changed,samples),/ambiguous/);
+});
+test('keep old compact, indented and reordered exports',()=>{
+ for(const [index,p] of samples.entries()){
+  const costs={gasA:'0.000000000000000001',gasB:'0',stress:500};
+  const doc=exportReplay(p,costs);
+  for(const s of [JSON.stringify(doc),JSON.stringify(doc,null,2),
+   JSON.stringify(Object.fromEntries(Object.entries(doc).reverse()),null,'\t').replaceAll('\n','\r\n'),
+   JSON.stringify(doc).replace('"snapshot"','"snapsh\\u006ft"')]){
+   assert.deepEqual(reopen(s,samples),{index,costs});
+  }
+ }
+});
+test('16 KiB replay boundary',()=>{
+ const s=original.padEnd(16384,' ');
+ assert.deepEqual(reopen(s,samples),{index:0,costs:zero});
+ assert.throws(()=>reopen(s+' ',samples),/file/);
+});
+test('one wei above and below cost parity',()=>{
+ const delta=compare(first,zero).delta;
+ for(const margin of [-1n,0n,1n]){
+  const costs={...zero,gasB:fmt(delta-margin)};
+  const obj=exportReplay(first,costs);
+  assert.equal(obj.amountsWei.delta,String(margin));
+  assert.deepEqual(reopen(JSON.stringify(obj),samples),{index:0,costs});
+ }
+});
+test('positive remainder required after gas and stress',()=>{
+ for(const stress of [0,35,500]){
+  const v=compare(first,{...zero,stress});
+  for(const [fee,net] of [['gasA',v.netA],['gasB',v.netB]]){
+   assert.doesNotThrow(()=>compare(first,{...zero,stress,[fee]:fmt(net-1n)}));
+   for(const x of [0n,1n])assert.throws(()=>compare(first,{...zero,stress,[fee]:fmt(net+x)}),/net/);
+  }
+ }
+});

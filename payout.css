@@ -1,0 +1,29 @@
+.nx-home.pay{max-width:980px;padding-top:32px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pay h1{font-size:clamp(27px,4vw,40px);line-height:1.25;text-wrap:balance}
+.pay-tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pay button,.pay input{max-width:100%;font:inherit;font-size:15px;color:inherit;background:var(--nx-panel-strong);border:1px solid var(--nx-border);border-radius:10px;padding:10px 14px;min-height:45px}
+.pay button{cursor:pointer;font-weight:650}
+.pay button:hover{border-color:var(--nx-observed)}
+.pay button[aria-pressed=true],.pay .pay-main{background:#b9caff;color:#081737;border-color:#b9caff}
+.pay :focus-visible{outline:3px solid #8df0cd;outline-offset:3px}
+.pay-source,.pay form,.pay-output{margin:18px 0;padding:21px 24px;border:1px solid var(--nx-border);background:var(--nx-panel);border-radius:var(--nx-radius)}
+.pay-source{font-size:15px;color:var(--nx-muted);line-height:1.85}
+.pay-source div{color:var(--nx-ink)}
+.pay h2{font-size:21px;margin:0 0 14px}
+.pay small,.pay p.pay-foot{font-size:14px;font-weight:450;color:var(--nx-muted)}
+.pay-fields,.pay-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:18px 0}
+.pay-fields label{display:grid;gap:4px;font-size:15px;min-width:0}
+.pay input{min-width:0;width:100%;padding:10px}
+.pay summary{cursor:pointer;color:var(--nx-observed);font-weight:700}
+.pay code{overflow-wrap:anywhere}
+.pay details p{font-size:15px;max-width:none}
+.pay-output:empty{display:none}
+.pay-totals{grid-template-columns:repeat(3,minmax(0,1fr));font-size:14px;color:var(--nx-muted)}
+.pay strong{display:block;font-size:clamp(22px,3vw,30px);color:var(--nx-ink);letter-spacing:-.03em}
+.pay-totals div:last-child strong,.pay p.pay-note{color:var(--nx-warning)}
+.pay dl div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #345778}
+.pay dd{margin:0;font-weight:700;max-width:54%;text-align:right}
+.pay-count{margin:8px 0;font-size:14px}
+.pay p.pay-note{padding:14px 16px;border-radius:10px;background:var(--nx-panel-strong);max-width:none;font-size:16px;margin:16px 0}
+.pay p.pay-note small{display:block;margin-top:5px;font-size:12px}
+@media(max-width:620px){.pay-fields,.pay-totals{grid-template-columns:minmax(0,1fr);gap:10px}.pay-totals div{display:flex;justify-content:space-between;align-items:center;gap:10px}.pay strong{max-width:58%;text-align:right}.pay-source,.pay form,.pay-output{padding:15px}.pay-tabs button{flex:auto;font-size:14px;padding:9px 10px}.pay input{font-size:16px}.pay dl{font-size:15px}}
