@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
+import {site} from './site.mjs';
 
 const types = {png:'image/png',html:'text/html',js:'text/javascript',css:'text/css',csv:'text/csv',sql:'text/plain'};
 const routes = new Map();
@@ -40,6 +41,7 @@ export function serve(){
   res.setHeader('X-Nexton-Release',release);
   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'});return res.end()}
   const path=req.url.split('?')[0];
+  if(site(req,res,path))return;
   if(path==='/health'){
     res.writeHead(200,{'Content-Type':'application/json'});
     return res.end(JSON.stringify({product:'NEXTON',displayName:'NEXTON V2 / NXTN',tool:'Receipts',mode:'read-only',version:'2.8',payout:'offline-review',inspect:'offline-replay',quotes:'opt-in-read-only',engine:'offline-replay',release}));

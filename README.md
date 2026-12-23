@@ -1,5 +1,9 @@
 # NEXTON V2 / NXTN
 
+## Also served here: Quote to Payout
+
+`/quote-to-payout/` is the page of a separate project by the same team, the entry for the BNB Privacy Hackathon. Its source is [minikwave/quote-to-payout](https://github.com/minikwave/quote-to-payout). The folder `quote-to-payout/` is a build of it, made and copied with `node sync-site.mjs ../quote-to-payout`, and `source.json` in it names the commit. It has its own headers in `site.mjs`, because it talks to BNB Smart Chain testnet and to Zama's testnet service. Receipts keeps its own rules and its own release number.
+
 ## 2.8 · Payout review
 
 Open `/payout` or `/payout?lang=ko`. One order of native USDC on Base, Arbitrum One or OP Mainnet is checked in the browser against its payout CSV and the transfer files: the quote difference is kept apart from the payout-stage difference, and every split transfer must be listed in the CSV. Gross quote, fee and swap output can be typed or taken from a separate quote record and fill record. An optional event claim register holds an order whose transfer another order already listed. A held review shows the CSV rows and receipt files behind each reason on screen, and warns when PRIOR rows or a register are missing. The page makes no network request, and its saved counts carry no amounts, addresses, row numbers or file positions. The details are in the payout sections below. Nothing on the page authorizes a payment.
