@@ -8,6 +8,7 @@ import Quotes from './Quotes';
 import Engine from './Engine';
 import Orders from './Orders';
 import Payout from './Payout';
+import Arrivals from './Arrivals';
 import Recheck from './Recheck';
 import './src/app/nexton-brand.css';
 import './public.css';
@@ -33,13 +34,14 @@ const recheck=location.pathname==='/recheck';
 const review=location.pathname==='/review';
 const batch=location.pathname==='/batch';
 const payout=location.pathname==='/payout';
+const arrivals=location.pathname==='/arrivals';
 const orders=location.pathname==='/orders';
 const inspect=location.pathname==='/inspect';
 const quotes=location.pathname==='/quotes';
 const engine=location.pathname==='/engine';
 const project=location.pathname==='/project';
-const showDemo=active&&!payout&&!inspect&&!quotes&&!engine&&!tour&&!orders&&!project&&!docs&&!batch&&!review&&!recheck&&!home;
-const title=payout?tr('지급 차액 검토','Payout review'):inspect?tr('풀 견적과 교환 기록','Pool quotes and swaps'):quotes?tr('교환과 상환 비교','Swap and redemption'):engine?'NXTN Engine':project?tr('프로젝트 소개','Project overview'):
+const showDemo=active&&!payout&&!arrivals&&!inspect&&!quotes&&!engine&&!tour&&!orders&&!project&&!docs&&!batch&&!review&&!recheck&&!home;
+const title=payout?tr('지급 차액 검토','Payout review'):arrivals?tr('지급 도착 점검','Payout arrival check'):inspect?tr('풀 견적과 교환 기록','Pool quotes and swaps'):quotes?tr('교환과 상환 비교','Swap and redemption'):engine?'NXTN Engine':project?tr('프로젝트 소개','Project overview'):
  orders?tr('주문 일괄 대조','Compare orders'):batch?tr('전송 중복 확인','Compare records'):
  review?tr('원주문 대조','Compare an order'):recheck?tr('기록 다시 확인','Recheck a record'):
  docs?tr('기술 안내','Technical guide'):home?'Receipts':active?.[1]??tr('전송 확인','Transfer review');
@@ -80,6 +82,7 @@ function Landing(){
  <div className="nx-kicker">Receipts &nbsp; / &nbsp; {tr('읽기 전용','Read only')}</div>
  <h1>{tr('원주문과 전송 기록이 일치하나요?','Does the transfer match the order?')}</h1>
  <p>{tr('Receipts는 NEXTON V2의 전송 대조 도구입니다. 네트워크를 선택하고 공개 예시나 거래 해시로 수취 주소와 금액을 확인하세요.','Receipts is the transfer checker in NEXTON V2. Choose a network and check a recipient and amount using a public example or a transaction hash.')}</p>
+ <section className="nx-study"><div className="nx-kicker">USDC, USDT　/　{tr('체인 9개','Nine networks')}</div><h2>{tr('보낸 지급이 모두 도착했나요?','Did every payout arrive?')}</h2><p>{tr('지급 목록을 넣으면 거래마다 조회처 두 곳을 읽어 전액이 도착했는지, 모자라면 왜 그런지 보여 줍니다. 목록은 브라우저 밖으로 나가지 않습니다.','Add a payout list. Each transaction is read from two sources to show whether the full amount arrived, and if not, why. The list stays in your browser.')}</p><a href={'/arrivals'+lang}>{tr('지급 도착 점검','Check payouts')} →</a></section>
  <section className="nx-study"><div className="nx-kicker">USDC　/　{tr('오프라인 검토','Offline review')}</div><h2>{tr('견적과 실제 지급액이 다른가요?','Did the recipient get less than quoted?')}</h2><p>{tr('교환 과정에서 달라진 금액과 지급 내역에서 더 확인할 금액을 구분합니다.','Separate the swap difference from any unexplained payout amount.')}</p><a href={'/payout'+lang}>{tr('지급 차액 검토','Review a payout')} →</a></section>
  <section className="nx-study"><div className="nx-kicker">NXTN ENGINE　/　BSC</div><h2>{tr('교환과 상환을 비교하세요','Compare swaps and redemption')}</h2><p>{tr('저장한 표본으로 시작하거나 직접 BSC를 조회해 세 풀의 견적과 Lista 상환 환산값을 확인하세요.','Start with an archived sample or request three pool quotes and a Lista conversion at a recent BSC block.')}</p><a href={'/quotes'+lang}>{tr('NXTN 엔진 열기','Open NXTN Engine')} →</a>　<a href={'/inspect'+lang}>{tr('과거 견적과 교환 기록','Historical quotes and swaps')} →</a></section>
  <div className="nx-access">{tr('NXTN 보유, 지갑 연결, 서명이 필요 없습니다.','No NXTN, wallet connection or signature required.')} <a href={'/project'+lang}>{tr('NXTN 안내','About NXTN')} →</a></div>
@@ -133,10 +136,12 @@ function Docs(){
  <p>{tr('파일 2~50개를 골라 동일 전송과 다른 로그 순번을 구분하세요. 파일 선택 후에도 네트워크 조회를 하지 않습니다.','Choose 2–50 files to distinguish repeated events from different log positions. The comparison makes no RPC calls.')} <a href={'/batch'+lang}>{tr('파일 대조 열기','Compare records')} →</a></p>
  <h2>07 &nbsp; {tr('주문 일괄 대조','Compare orders in a batch')}</h2>
  <p>{tr('독립된 주문 원장과 전송 기록을 이 탭에서만 대조합니다. 최대 50개 주문과 선택한 과거 처리 이력에서 같은 전송을 다시 썼는지 확인하세요.','Compare up to 50 independent orders with transfer records in this tab. Include prior ledger rows to find events already credited.')} <a href={'/orders'+lang}>{tr('주문 일괄 대조 열기','Compare orders')} →</a></p>
- <h2>08 &nbsp; {tr('재현과 검토','Reproduction')}</h2>
+ <h2>08 &nbsp; {tr('지급 도착 점검','Payout arrival check')}</h2>
+ <p>{tr('보낸 지급의 CSV를 넣으면 체인 9개의 USDC와 USDT 전송을 거래마다 조회처 두 곳에서 읽습니다. 조회처에는 거래 해시만 보냅니다. 두 곳이 같은 블록과 같은 전송을 보여 줄 때만 도착으로 셉니다.','Add a CSV of payouts you sent. USDC and USDT transfers on nine networks are read from two sources for each transaction, and the sources receive the hashes only. A payout counts as arrived only when both name the same block and show the same transfers.')} <a href={'/arrivals'+lang}>{tr('지급 도착 점검 열기','Check payouts')} →</a></p>
+ <h2>09 &nbsp; {tr('재현과 검토','Reproduction')}</h2>
  <p><a href="https://github.com/minikwave/nxtn-receipts">GitHub</a> &nbsp; · &nbsp; <a href="/research/compare">Arbitrum · DuneSQL</a></p>
  <a href={'/'+lang}>← NEXTON V2</a></main>
 }
-function App(){return <><Header/>{tour&&active?<Walkthrough ko={ko} network={network}/>:home?<Landing/>:payout?<Payout ko={ko}/>:inspect?<Inspect ko={ko}/>:quotes?<Quotes ko={ko}/>:engine?<Engine ko={ko}/>:project?<Project/>:orders?<Orders ko={ko}/>:batch?<Batch ko={ko}/>:(review||recheck)?<Recheck ko={ko} review={review}/>:docs?<Docs/>:<ReceiptCheck standalone ko={ko} network={active?.[0]} portable/>}
+function App(){return <><Header/>{tour&&active?<Walkthrough ko={ko} network={network}/>:home?<Landing/>:payout?<Payout ko={ko}/>:arrivals?<Arrivals ko={ko}/>:inspect?<Inspect ko={ko}/>:quotes?<Quotes ko={ko}/>:engine?<Engine ko={ko}/>:project?<Project/>:orders?<Orders ko={ko}/>:batch?<Batch ko={ko}/>:(review||recheck)?<Recheck ko={ko} review={review}/>:docs?<Docs/>:<ReceiptCheck standalone ko={ko} network={active?.[0]} portable/>}
  <footer className="nx-bottom"><a href={'/quotes'+lang}>NXTN Engine</a> &nbsp; · &nbsp; <a href={'/project'+lang}>NEXTON V2 / NXTN</a> &nbsp; · &nbsp; Receipts &nbsp; / &nbsp; <a href="/research/">Arbitrum research</a></footer></>}
 createRoot(document.getElementById('root')!).render(<App/>);
