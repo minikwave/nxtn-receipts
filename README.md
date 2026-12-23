@@ -4,6 +4,34 @@
 
 `/quote-to-payout/` is the page of a separate project by the same team, the entry for the BNB Privacy Hackathon. Its source is [minikwave/quote-to-payout](https://github.com/minikwave/quote-to-payout). The folder `quote-to-payout/` is a build of it, made and copied with `node sync-site.mjs ../quote-to-payout`, and `source.json` in it names the commit. It has its own headers in `site.mjs`, because it talks to BNB Smart Chain testnet and to Zama's testnet service. Receipts keeps its own rules and its own release number.
 
+## 2.9 · Payout arrival check
+
+Open `/arrivals` or `/arrivals?lang=ko` and add a CSV of payouts you already sent, up to 300 rows. For each transaction the browser reads public sources run by different operators. A payout counts as arrived only when two of them name the same block and show the same transfer of the right token to the right address. When something is off, the page says what the transaction itself shows:
+
+| Result | Meaning |
+| --- | --- |
+| Arrived in full, short, more than sent | The amount that reached the recipient, added up when it came in parts. If the missing part went to another address in the same transaction, that address is shown, because it is usually a fee taken from the payout |
+| Different token | The recipient got a look-alike such as USDC.e instead of USDC |
+| Different address, no transfer, failed | The token went elsewhere, did not move, or the transaction failed |
+| Listed twice | Another row already uses the transfer. Either one payout is listed twice or one was never sent |
+| Not found | Two sources do not know the hash. If another network does, it is named |
+| Not confirmed | Fewer than two sources answered, or they disagree |
+
+It also points out amounts below the quote, the same amount sent to the same address within a day, and how long each payout took from the quote.
+
+* **Columns**: `chain`, `asset`, `tx_hash` and `sent` are required. `recipient`, `quoted`, `quoted_at` and `id` are optional, the order is free and other columns are ignored. A time needs its zone.
+* **Networks**: Ethereum, BNB Smart Chain, Polygon, Avalanche, XDC Network, Arbitrum One, Base, OP Mainnet and Tron, for USDC and USDT. XDC has USDC only and Tron has USDT only. Tokens are matched by contract, never by symbol. [rails.ts](src/lib/v2/rails.ts) lists the contracts and the sources. Solana is not included, because only one source answers a browser without a key.
+* **What leaves the browser**: transaction hashes, to the sources listed on the page. Addresses, amounts and payout ids do not. The list is not stored.
+* **Limits**: the check sees token transfers on the chain. It cannot see bank legs, who owns an address, or whether a payout was owed. Nothing on the page authorizes a payment or a refund.
+
+The same check runs on the command line, and writes a report with one line per row:
+
+~~~sh
+npm run arrivals -- payouts.csv report.csv
+~~~
+
+Before release it was run on 260 recent public transfers on Ethereum, Base, Polygon and Tron. Two of them had failed on the chain, one had been sent by an address to itself, and the other 257 arrived in full. That run took 24 seconds. Most of it was Tron, whose sources answer about two questions a second.
+
 ## 2.8 · Payout review
 
 Open `/payout` or `/payout?lang=ko`. One order of native USDC on Base, Arbitrum One or OP Mainnet is checked in the browser against its payout CSV and the transfer files: the quote difference is kept apart from the payout-stage difference, and every split transfer must be listed in the CSV. Gross quote, fee and swap output can be typed or taken from a separate quote record and fill record. An optional event claim register holds an order whose transfer another order already listed. A held review shows the CSV rows and receipt files behind each reason on screen, and warns when PRIOR rows or a register are missing. The page makes no network request, and its saved counts carry no amounts, addresses, row numbers or file positions. The details are in the payout sections below. Nothing on the page authorizes a payment.

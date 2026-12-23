@@ -12,7 +12,7 @@ function add(path,file){
   const mime=types[ext]+(ext==='png'?'':'; charset=utf-8');
   routes.set(path,{body,mime});
 }
-for(const page of ['/','/v2','/v2/receipts','/bnb','/arbitrum','/base','/optimism','/docs','/project','/review','/batch','/payout','/orders','/engine','/quotes','/inspect','/recheck','/base/walkthrough','/arbitrum/walkthrough','/bnb/walkthrough','/optimism/walkthrough']) add(page,'index.html');
+for(const page of ['/','/v2','/v2/receipts','/bnb','/arbitrum','/base','/optimism','/docs','/project','/review','/batch','/payout','/arrivals','/orders','/engine','/quotes','/inspect','/recheck','/base/walkthrough','/arbitrum/walkthrough','/bnb/walkthrough','/optimism/walkthrough']) add(page,'index.html');
 for(const f of ['nexton.png','nexton-400.png','web.js','web.css','research.js']) add('/'+f,f);
 add('/research/','research.html');
 add('/research/compare','compare.html');
@@ -30,6 +30,17 @@ const origins = ['bsc-dataseed.bnbchain.org','bsc-dataseed1.bnbchain.org',
 'arb1.arbitrum.io','arb-mainnet.g.alchemy.com/public','sepolia-rollup.arbitrum.io','arbitrum-sepolia-rpc.publicnode.com',
 'mainnet.base.org','base-rpc.publicnode.com','sepolia.base.org','base-sepolia-rpc.publicnode.com',
 'mainnet.optimism.io','optimism.drpc.org','sepolia.optimism.io','optimism-sepolia.drpc.org'].map(h=>'https://'+h).join(' ');
+// The sources of each network on /arrivals, as src/lib/v2/rails.ts lists them. A test keeps both lists equal.
+export const payoutSources=[
+'https://eth.drpc.org','https://eth-mainnet.g.alchemy.com/public','https://cloudflare-eth.com','https://mainnet.gateway.tenderly.co',
+'https://bsc-dataseed.bnbchain.org','https://bnb-mainnet.g.alchemy.com/public','https://bsc-dataseed1.defibit.io',
+'https://polygon.drpc.org','https://rpc-mainnet.matic.quiknode.pro','https://polygon.gateway.tenderly.co',
+'https://api.avax.network/ext/bc/C/rpc','https://avalanche.drpc.org','https://avalanche-mainnet.gateway.tenderly.co',
+'https://rpc.ankr.com/xdc','https://xdc.drpc.org','https://rpc.xdc.network',
+'https://arb1.arbitrum.io/rpc','https://arb-mainnet.g.alchemy.com/public','https://arbitrum.drpc.org',
+'https://base.drpc.org','https://base-mainnet.g.alchemy.com/public','https://mainnet.base.org','https://base.gateway.tenderly.co',
+'https://mainnet.optimism.io','https://optimism.drpc.org','https://optimism.gateway.tenderly.co',
+'https://api.trongrid.io/jsonrpc','https://apilist.tronscanapi.com/api/transaction-info'];
 export function serve(){
  return createServer((req,res)=>{
   res.setHeader('Cache-Control','no-store');
@@ -44,9 +55,9 @@ export function serve(){
   if(site(req,res,path))return;
   if(path==='/health'){
     res.writeHead(200,{'Content-Type':'application/json'});
-    return res.end(JSON.stringify({product:'NEXTON',displayName:'NEXTON V2 / NXTN',tool:'Receipts',mode:'read-only',version:'2.8',payout:'offline-review',inspect:'offline-replay',quotes:'opt-in-read-only',engine:'offline-replay',release}));
+    return res.end(JSON.stringify({product:'NEXTON',displayName:'NEXTON V2 / NXTN',tool:'Receipts',mode:'read-only',version:'2.9',payout:'offline-review',arrivals:'opt-in-read-only',inspect:'offline-replay',quotes:'opt-in-read-only',engine:'offline-replay',release}));
   }
-  if(['/bnb/','/base/','/arbitrum/','/optimism/','/docs/','/project/','/review/','/batch/','/payout/','/orders/','/engine/','/quotes/','/inspect/','/recheck/','/research/compare/'].includes(path)){
+  if(['/bnb/','/base/','/arbitrum/','/optimism/','/docs/','/project/','/review/','/batch/','/payout/','/arrivals/','/orders/','/engine/','/quotes/','/inspect/','/recheck/','/research/compare/'].includes(path)){
     const query=new URLSearchParams(req.url.slice(req.url.indexOf('?')+1));
     res.writeHead(308,{location:path.slice(0,-1)+(query.get('lang')==='ko'?'?lang=ko':'')});return res.end()
   }
@@ -67,7 +78,7 @@ export function serve(){
   const f=routes.get(path);
   if(!f){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('Not found')}
   if(f.mime.startsWith('text/html'))res.setHeader('Content-Security-Policy',
-    "default-src 'none'; script-src 'self'; connect-src "+((path==='/quotes')?"https://bsc-rpc.publicnode.com https://rpc.nodeflare.app/bnb/public/":(path==='/payout'||path==='/batch'||path==='/orders'||path==='/project'||path==='/engine'||path==='/inspect'||path.startsWith('/research/')||path.endsWith('/walkthrough'))?"'none'":origins)+
+    "default-src 'none'; script-src 'self'; connect-src "+((path==='/quotes')?"https://bsc-rpc.publicnode.com https://rpc.nodeflare.app/bnb/public/":path==='/arrivals'?payoutSources.join(' '):(path==='/payout'||path==='/batch'||path==='/orders'||path==='/project'||path==='/engine'||path==='/inspect'||path.startsWith('/research/')||path.endsWith('/walkthrough'))?"'none'":origins)+
     "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'");
   res.writeHead(200,{'Content-Type':f.mime,'Content-Length':f.body.length});
   return res.end(req.method==='HEAD'?undefined:f.body);
