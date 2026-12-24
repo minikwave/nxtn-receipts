@@ -13,7 +13,7 @@ Open `/arrivals` or `/arrivals?lang=ko` and add a CSV of payouts you already sen
 | Arrived in full, short, more than sent | The amount that reached the recipient, added up when it came in parts. If the missing part went to another address in the same transaction, that address is shown, because it is usually a fee taken from the payout |
 | Different token | The recipient got a look-alike such as USDC.e instead of USDC |
 | Different address, no transfer, failed | The token went elsewhere, did not move, or the transaction failed |
-| Payout failed inside | The transaction went through and the payout in it did not. Smart accounts (ERC-4337) and Safe wallets can end like this: explorers show a success, and nothing reached the recipient. The page finds the transfer that the call asked for, and names a balance that was too small when the wallet left that reason |
+| Payout failed inside | The transaction went through and the payout in it did not. Smart accounts (ERC-4337) and Safe wallets can end like this: the transaction's own status is success, and nothing reached the recipient. The page finds the transfer that the call asked for, and names a balance that was too small when the wallet left that reason |
 | Listed twice | Another row already uses the transfer. Either one payout is listed twice or one was never sent |
 | Not found | Two sources do not know the hash. If another network does, it is named |
 | Not confirmed | Fewer than two sources answered, or they disagree |
@@ -31,7 +31,7 @@ The same check runs on the command line, and writes a report with one line per r
 npm run arrivals -- payouts.csv report.csv
 ~~~
 
-Payouts that fail inside a successful transaction are rare and easy to miss. In about eleven hours of Polygon and seven of Arbitrum One, 13 USDC and USDT payouts of smart accounts ended that way, worth 2,470 dollars together. Each paying wallet held enough for the payout and was short of its own fee, by less than a fifth of a cent. Version 2.9 called them "no transfer" and asked to check the hash. This version names all 13 and the reason. The call is read from one source, because it only explains a transfer that two sources do not show. On Tron it is not read.
+A payout can fail inside a transaction whose own status is success. In about two days of Ethereum, eleven hours of Polygon and seven of Arbitrum One, 53 transfers of USDC and USDT by smart accounts ended that way, worth 19,300 dollars together. On Polygon and Arbitrum One each paying wallet held enough for the transfer and was short of its own fee, by less than a fifth of a cent. Version 2.9 called 52 of them "no transfer" and asked to check the hash, and one "different address". This version names all 53, and the reason for the 26 whose wallet left one. The call is read from one source, because it only explains a transfer that two sources do not show. On Tron it is not read.
 
 Before the release of 2.9 it was run on 260 recent public transfers on Ethereum, Base, Polygon and Tron. Two of them had failed on the chain, one had been sent by an address to itself, and the other 257 arrived in full. That run took 24 seconds. Most of it was Tron, whose sources answer about two questions a second.
 
