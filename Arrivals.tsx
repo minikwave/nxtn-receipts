@@ -11,6 +11,7 @@ type Filter='CHECK'|'ALL'|Verdict;
 const label:Record<Verdict,[string,string]>={
  ARRIVED:['전액 도착','Arrived in full'],SHORT:['모자람','Short'],OVER:['더 도착','More than sent'],OTHER_TOKEN:['다른 토큰','Different token'],
  OTHER_RECIPIENT:['다른 주소','Different address'],NO_TRANSFER:['전송 없음','No transfer'],FAILED:['실패한 거래','Failed'],
+ FAILED_INSIDE:['지급만 실패','Payout failed inside'],
  SAME_TRANSFER:['두 번 적힘','Listed twice'],NOT_FOUND:['거래 없음','Not found'],UNCLEAR:['확인 못 함','Not confirmed']
 };
 const field:Record<Field,[string,string]>={
@@ -157,6 +158,8 @@ function Item({r,t,ko}:{r:Result;t:(k:string,e:string)=>string;ko:boolean}){
   NO_TRANSFER:()=>d.self?t('보낸 주소와 받는 주소가 같아 옮겨진 금액이 없습니다.','The sender and the recipient are the same address, so nothing moved.')
    :t(`이 거래에는 ${symbol} 전송이 없습니다. 거래 해시를 확인하세요.`,`This transaction has no ${symbol} transfer. Check the hash.`),
   FAILED:()=>t('거래가 실패해 옮겨진 금액이 없습니다.','The transaction failed, so nothing moved.'),
+  FAILED_INSIDE:()=>t(`거래는 성공했지만 그 안의 지급이 실패했습니다. 이 주소로 ${money(d.tried!)}를 보내려 했고 옮겨진 금액은 없습니다.${d.poor?' 보낸 지갑의 잔액이 모자랐습니다. 지급액은 있어도 지갑이 함께 떼는 수수료가 모자라면 이렇게 끝납니다.':''}`,
+   `The transaction succeeded, but the payout inside it failed. It tried to send ${money(d.tried!)} to this address, and nothing moved.${d.poor?' The paying wallet held too little. A wallet that takes its fee in the same token ends like this even when the payout itself is covered.':''}`),
   SAME_TRANSFER:()=>t(`CSV ${lines(d.sameAs!)}행과 같은 전송입니다. 한 건을 두 번 적었는지, 보내지 않은 지급이 있는지 확인하세요.`,`This is the transfer of CSV row ${lines(d.sameAs!)}. Either one payout is listed twice or one was never sent.`),
   NOT_FOUND:()=>d.foundOn?t(`${row.rail.name}에는 없고 ${d.foundOn.join(', ')}에 있는 거래입니다. 체인을 확인하세요.`,`${row.rail.name} does not have this transaction, but ${d.foundOn.join(', ')} does. Check the network.`)
    :t('두 조회처 모두 이 거래를 모릅니다. 해시와 체인을 확인하세요.','Neither source knows this transaction. Check the hash and the network.'),

@@ -83,8 +83,15 @@ export function parsePayouts(text:string):{rows:Row[]; unread:Unread[]}{
 /** One question to one source. An unknown transaction is an answer, and anything the source could not answer throws. */
 export type Call=(source:Source,method:string,params:unknown[])=>Promise<unknown>
 export type Move={token:string; from:string; to:string; units:bigint}
-export type Seen={ok:boolean; block:string; blockHash:string|null; at:number|null; moves:Move[]}
+/** `poor`: every operation that failed inside the transaction says that the balance was too small. */
+export type Seen={ok:boolean; block:string; blockHash:string|null; at:number|null; moves:Move[]; poor?:true}
 const TRANSFER='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
+// Smart accounts (ERC-4337) pay through one of these contracts, the same ones on every network. It records how each operation ended.
+const ENTRY_POINTS=new Set(['0x5ff137d4b0fdcd49dca30c7cf57e578a026d2789','0x0000000071727de22e5e9d8baf0edac6f37da032',
+  '0x4337084d9e255ff0702461cf8895ce9e3b5ff108','0x433709009b8330fda32311df1c2afa402ed8d009'])
+const OPERATION='0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f',REVERTED='0x1c4fada7374c0a9ee8841fc38afe82932dc0f8e69012e927f061a8bae611a201'
+// "transfer amount exceeds balance", ERC20InsufficientBalance and InsufficientBalance().
+const TOO_LITTLE=/7472616e7366657220616d6f756e7420657863656564732062616c616e6365|e450d38c|f4d678b8/i
 const isWord=(x:unknown):x is string=>typeof x==='string'&&/^0x[0-9a-fA-F]{64}$/.test(x)
 type Raw={transactionHash?:unknown;status?:unknown;blockNumber?:unknown;blockHash?:unknown;logs?:unknown}
 type RawLog={address?:unknown;topics?:unknown;data?:unknown}
@@ -103,7 +110,14 @@ export function readReceipt(receipt:unknown,hash:string):Seen|null{
     const account=(word:string)=>'0x'+word.slice(-40).toLowerCase()
     return [{token:l.address.toLowerCase(),from:account(topics[1]),to:account(topics[2]),units:BigInt(l.data)}]
   })
-  return {ok:r.status==='0x1',block:BigInt(r.blockNumber).toString(),blockHash:r.blockHash.toLowerCase(),at:null,moves}
+  return {ok:r.status==='0x1',block:BigInt(r.blockNumber).toString(),blockHash:r.blockHash.toLowerCase(),at:null,moves,...(ranShort(r.logs as RawLog[])?{poor:true as const}:{})}
+}
+function ranShort(logs:readonly RawLog[]):boolean{
+  const of=(kind:string)=>logs.flatMap(l=>Array.isArray(l.topics)&&l.topics[0]===kind&&typeof l.address==='string'&&ENTRY_POINTS.has(l.address.toLowerCase())&&typeof l.data==='string'
+    ?[{operation:l.topics[1],data:l.data}]:[])
+  // The second word of the record is 1 when the operation went through.
+  const failed=of(OPERATION).filter(o=>/^0*$/.test(o.data.slice(66,130)))
+  return failed.length>0&&failed.every(o=>of(REVERTED).some(x=>x.operation===o.operation&&TOO_LITTLE.test(x.data)))
 }
 type Scan={hash?:unknown;contractRet?:unknown;block?:unknown;timestamp?:unknown;trc20TransferInfo?:unknown}
 type ScanMove={contract_address?:unknown;from_address?:unknown;to_address?:unknown;amount_str?:unknown}
@@ -126,14 +140,14 @@ function agree(rail:Rail,a:Seen,b:Seen):Seen|null{
   const known=new Set([...rail.tokens,...rail.lookalikes].map(t=>t.address))
   const list=(s:Seen)=>s.moves.filter(m=>known.has(m.token)).map(print).sort().join('\n')
   if(a.ok!==b.ok||a.block!==b.block||(a.blockHash&&b.blockHash&&a.blockHash!==b.blockHash)||list(a)!==list(b))return null
-  const seen=new Set(b.moves.map(print))
-  return {...a,at:a.at??b.at,moves:a.moves.filter(m=>seen.has(print(m)))}
+  const seen=new Set(b.moves.map(print)),{poor,...rest}=a
+  return {...rest,at:a.at??b.at,moves:a.moves.filter(m=>seen.has(print(m))),...(poor&&b.poor?{poor}:{})}
 }
 /**
  * READ: two sources show the same. NONE: two do not know it. ONE_SOURCE: one has it and no second one does.
  * DIFFER: two show different things. NO_ANSWER: fewer than two answered.
  */
-export type Look={state:'READ'; seen:Seen; by:string[]}|{state:'NONE'|'ONE_SOURCE'|'DIFFER'|'NO_ANSWER'}
+export type Look={state:'READ'; seen:Seen; by:string[]; input?:string|null}|{state:'NONE'|'ONE_SOURCE'|'DIFFER'|'NO_ANSWER'}
 const ask=async(source:Source,hash:string,call:Call)=>source.reads==='tronscan'
   ?readTronscan(await call(source,'transaction-info',[hash]),hash):readReceipt(await call(source,'eth_getTransactionReceipt',[hash]),hash)
 export async function look(rail:Rail,hash:string,call:Call):Promise<Look>{
@@ -163,6 +177,30 @@ async function dated(seen:Seen,sources:readonly Source[],call:Call):Promise<Seen
   }
   return seen
 }
+/** What the transaction was asked to do. One source is enough: it only explains a transfer that two sources do not show. */
+async function calldata(rail:Rail,hash:string,by:readonly string[],call:Call):Promise<string|null>{
+  for(const source of rail.sources.filter(s=>by.includes(new URL(s.url).host))){
+    try{
+      const tx=await call(source,'eth_getTransactionByHash',[hash]) as {hash?:unknown;input?:unknown}|null
+      if(typeof tx?.hash==='string'&&tx.hash.toLowerCase()===hash&&typeof tx.input==='string'&&/^0x[0-9a-f]*$/i.test(tx.input))return tx.input.toLowerCase()
+    }catch{/* the other source may answer */}
+  }
+  return null
+}
+/**
+ * The amount that the transaction was asked to send to the recipient, or null. A smart account or a Safe carries the token's own
+ * transfer(recipient, amount) inside its call, and its transaction can succeed when that part failed.
+ */
+export function askedFor(input:string,row:Pick<Row,'token'|'recipient'|'sent'>):bigint|null{
+  if(row.recipient===null||!input.includes(row.token.address.slice(2)))return null
+  const to=row.recipient.slice(2).padStart(64,'0'),amounts:bigint[]=[]
+  for(let i=input.indexOf(to);i>=0;i=input.indexOf(to,i+1)){
+    const units=input.slice(i+64,i+128)
+    // transfer(to, amount), or transferFrom(from, to, amount)
+    if(i%2===0&&units.length===64&&(input.slice(i-8,i)==='a9059cbb'||input.slice(i-72,i-64)==='23b872dd')&&/[1-9a-f]/.test(units))amounts.push(BigInt('0x'+units))
+  }
+  return amounts.find(n=>n===row.sent)??amounts[0]??null
+}
 /** A hash that this network does not know may belong to another one: the usual slip when a list is put together by hand. */
 export async function findElsewhere(hash:string,except:number,call:Call):Promise<string[]>{
   const found=await Promise.all(rails.filter(r=>r.id!==except).map(async r=>{
@@ -171,7 +209,7 @@ export async function findElsewhere(hash:string,except:number,call:Call):Promise
   return found.flat()
 }
 
-export const verdicts=['ARRIVED','SHORT','OVER','OTHER_TOKEN','OTHER_RECIPIENT','NO_TRANSFER','FAILED','SAME_TRANSFER','NOT_FOUND','UNCLEAR'] as const
+export const verdicts=['ARRIVED','SHORT','OVER','OTHER_TOKEN','OTHER_RECIPIENT','NO_TRANSFER','FAILED','FAILED_INSIDE','SAME_TRANSFER','NOT_FOUND','UNCLEAR'] as const
 export type Verdict=typeof verdicts[number]
 export const notices=['BELOW_QUOTE','REPEAT','RECENT','NO_RECIPIENT','BEFORE_QUOTE'] as const
 export type Notice=typeof notices[number]
@@ -181,6 +219,8 @@ export type Detail={
   other?:{label:string;amount:string|null}  // OTHER_TOKEN: what reached the recipient instead
   went?:string                     // OTHER_RECIPIENT: where the exact amount went
   self?:true                       // NO_TRANSFER: the address sent the token to itself
+  tried?:bigint                    // FAILED_INSIDE: what the transaction was asked to send to the recipient
+  poor?:true                       // FAILED_INSIDE: because the paying wallet held too little
   sameAs?:number[]                 // SAME_TRANSFER: rows that already use the transfer
   foundOn?:string[]                // NOT_FOUND: networks that do know the hash
   source?:Exclude<Look['state'],'READ'|'NONE'>|'SEVERAL'  // UNCLEAR: what the sources did, or several transfers and no recipient to tell them apart
@@ -208,7 +248,7 @@ function share(rows:readonly Row[],moves:readonly Move[]){
   }
   return {used,got,fits,free}
 }
-function judge(row:Row,seen:Seen,s:ReturnType<typeof share>):Pick<Result,'verdict'|'arrived'|'parts'|'detail'>{
+function judge(row:Row,seen:Seen,input:string|null,s:ReturnType<typeof share>):Pick<Result,'verdict'|'arrived'|'parts'|'detail'>{
   if(!seen.ok)return {verdict:'FAILED',arrived:0n,parts:0,detail:{}}
   const mine=s.got.get(row)
   if(mine){
@@ -225,6 +265,8 @@ function judge(row:Row,seen:Seen,s:ReturnType<typeof share>):Pick<Result,'verdic
     const known=[...row.rail.lookalikes,...row.rail.tokens.map(t=>({label:t.symbol,...t}))].find(t=>t.address===instead.token)
     return {verdict:'OTHER_TOKEN',arrived:0n,parts:0,detail:{other:{label:known?.label??showAddress(row.rail,instead.token),amount:known?decimal(instead.units,known.decimals):null}}}
   }
+  const tried=input===null?null:askedFor(input,row)
+  if(tried!==null)return {verdict:'FAILED_INSIDE',arrived:0n,parts:0,detail:{tried,...(seen.poor?{poor:true as const}:{})}}
   const same=seen.moves.filter(m=>m.token===row.token.address&&m.units>0n),away=same.filter(m=>m.from!==m.to)
   if(!away.length)return {verdict:'NO_TRANSFER',arrived:0n,parts:0,detail:same.length?{self:true}:{}}
   const exact=away.find(m=>m.units===row.sent&&!s.used.has(m))
@@ -240,7 +282,7 @@ export function settle(rows:readonly Row[],looks:ReadonlyMap<string,Look>,elsewh
     const shared=found.state==='READ'&&found.seen.ok?share(group,found.seen.moves):share([],[])
     for(const row of group){
       const at=found.state==='READ'?found.seen.at:null
-      const part=found.state==='READ'?judge(row,found.seen,shared)
+      const part=found.state==='READ'?judge(row,found.seen,found.input??null,shared)
         :found.state==='NONE'?{verdict:'NOT_FOUND' as const,arrived:null,parts:0,detail:elsewhere.get(key)?.length?{foundOn:elsewhere.get(key)!}:{}}
         :{verdict:'UNCLEAR' as const,arrived:null,parts:0,detail:{source:found.state}}
       const landed=part.parts>0
@@ -275,6 +317,9 @@ export async function checkPayouts(rows:readonly Row[],{call,now=Date.now,progre
     for(let r=waiting.shift();r;r=waiting.shift()){
       if(signal?.aborted)fail('CANCELLED')
       const found=await look(r.rail,r.hash,call)
+      // The transaction went through and something in the list did not arrive: was it asked for?
+      if(found.state==='READ'&&found.seen.ok&&!r.rail.base58&&rows.some(x=>keyOf(x)===keyOf(r)&&!found.seen.moves.some(m=>m.token===x.token.address&&m.to===x.recipient)))
+        found.input=await calldata(r.rail,r.hash,found.by,call)
       looks.set(keyOf(r),found)
       if(found.state==='NONE')elsewhere.set(keyOf(r),await findElsewhere(r.hash,r.rail.id,call))
       progress?.(looks.size,all)
@@ -345,6 +390,7 @@ export function reportCsv(results:readonly Result[],unread:readonly Unread[]):st
   const reason=(r:Result)=>{
     const d=r.detail
     return d.feeTo?'to '+showAddress(r.row.rail,d.feeTo):d.other?[d.other.amount,d.other.label].filter(Boolean).join(' '):d.went?'to '+showAddress(r.row.rail,d.went)
+      :d.tried!==undefined?'tried '+decimal(d.tried,r.row.token.decimals)+(d.poor?', balance too low':'')
       :d.self?'sent to itself':d.sameAs?'row '+d.sameAs.join(' '):d.foundOn?'on '+d.foundOn.join(' '):d.source??''
   }
   const lines=[...results.map(r=>{

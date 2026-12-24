@@ -4,7 +4,7 @@
 
 `/quote-to-payout/` is the page of a separate project by the same team, the entry for the BNB Privacy Hackathon. Its source is [minikwave/quote-to-payout](https://github.com/minikwave/quote-to-payout). The folder `quote-to-payout/` is a build of it, made and copied with `node sync-site.mjs ../quote-to-payout`, and `source.json` in it names the commit. It has its own headers in `site.mjs`, because it talks to BNB Smart Chain testnet and to Zama's testnet service. Receipts keeps its own rules and its own release number.
 
-## 2.9 · Payout arrival check
+## 2.10 · Payout arrival check
 
 Open `/arrivals` or `/arrivals?lang=ko` and add a CSV of payouts you already sent, up to 300 rows. For each transaction the browser reads public sources run by different operators. A payout counts as arrived only when two of them name the same block and show the same transfer of the right token to the right address. When something is off, the page says what the transaction itself shows:
 
@@ -13,6 +13,7 @@ Open `/arrivals` or `/arrivals?lang=ko` and add a CSV of payouts you already sen
 | Arrived in full, short, more than sent | The amount that reached the recipient, added up when it came in parts. If the missing part went to another address in the same transaction, that address is shown, because it is usually a fee taken from the payout |
 | Different token | The recipient got a look-alike such as USDC.e instead of USDC |
 | Different address, no transfer, failed | The token went elsewhere, did not move, or the transaction failed |
+| Payout failed inside | The transaction went through and the payout in it did not. Smart accounts (ERC-4337) and Safe wallets can end like this: explorers show a success, and nothing reached the recipient. The page finds the transfer that the call asked for, and names a balance that was too small when the wallet left that reason |
 | Listed twice | Another row already uses the transfer. Either one payout is listed twice or one was never sent |
 | Not found | Two sources do not know the hash. If another network does, it is named |
 | Not confirmed | Fewer than two sources answered, or they disagree |
@@ -30,7 +31,9 @@ The same check runs on the command line, and writes a report with one line per r
 npm run arrivals -- payouts.csv report.csv
 ~~~
 
-Before release it was run on 260 recent public transfers on Ethereum, Base, Polygon and Tron. Two of them had failed on the chain, one had been sent by an address to itself, and the other 257 arrived in full. That run took 24 seconds. Most of it was Tron, whose sources answer about two questions a second.
+Payouts that fail inside a successful transaction are rare and easy to miss. In about eleven hours of Polygon and seven of Arbitrum One, 13 USDC and USDT payouts of smart accounts ended that way, worth 2,470 dollars together. Each paying wallet held enough for the payout and was short of its own fee, by less than a fifth of a cent. Version 2.9 called them "no transfer" and asked to check the hash. This version names all 13 and the reason. The call is read from one source, because it only explains a transfer that two sources do not show. On Tron it is not read.
+
+Before the release of 2.9 it was run on 260 recent public transfers on Ethereum, Base, Polygon and Tron. Two of them had failed on the chain, one had been sent by an address to itself, and the other 257 arrived in full. That run took 24 seconds. Most of it was Tron, whose sources answer about two questions a second.
 
 ## 2.8 · Payout review
 

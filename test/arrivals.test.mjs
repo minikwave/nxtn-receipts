@@ -11,13 +11,23 @@ const usdcOnBase=railOf('base').tokens[0].address
 const T0=Date.parse('2026-01-02T00:00:00Z')
 const log=([to,units,{from=who(1),token=usdcOnBase,topics=3}={}])=>({address:token,data:word('0x'+BigInt(units).toString(16)),
   topics:[TRANSFER,word(from),word(to),...(topics===4?[hash(9)]:[])]})
+/** What an entry point records for the operations of smart accounts: how each ended, and why, when it says so. */
+const ENTRY='0x4337084d9e255ff0702461cf8895ce9e3b5ff108'
+const pad=x=>BigInt(x).toString(16).padStart(64,'0'),hex=s=>Buffer.from(s).toString('hex')
+const ended=(n,{ok=false,why,at=ENTRY}={})=>[
+  ...(why===undefined?[]:[{address:at,topics:['0x1c4fada7374c0a9ee8841fc38afe82932dc0f8e69012e927f061a8bae611a201',hash(n),word(who(1))],data:'0x'+pad(1)+pad(64)+pad(why.length/2)+why}]),
+  {address:at,topics:['0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f',hash(n),word(who(1)),word(who(2))],data:'0x'+pad(1)+pad(ok?1:0)+pad(9)+pad(9)}]
+const sentence='08c379a0'+pad(32)+pad(38)+hex('ERC20: transfer amount exceeds balance').padEnd(128,'0')
+/** The call of a wallet that asks the token for these transfers. */
+const asks=(...wanted)=>'0x765e827f'+wanted.map(([to,units,{token=usdcOnBase,from}={}])=>pad(token)+pad(0)+(from?'23b872dd'+pad(from):'a9059cbb')+pad(to)+pad(units)).join('00'.repeat(28))
 /** A node that knows these transactions. Every block is one minute after the one before. */
 function chain(txs){
   return (method,[param])=>{
     if(method==='eth_getTransactionReceipt'){
       const tx=txs[param]
-      return tx?{transactionHash:param,status:tx.failed?'0x0':'0x1',blockNumber:'0x'+(tx.block??1).toString(16),blockHash:hash(1000+(tx.block??1)),logs:(tx.moves??[]).map(log)}:null
+      return tx?{transactionHash:param,status:tx.failed?'0x0':'0x1',blockNumber:'0x'+(tx.block??1).toString(16),blockHash:hash(1000+(tx.block??1)),logs:[...(tx.moves??[]).map(log),...(tx.logs??[])]}:null
     }
+    if(method==='eth_getTransactionByHash')return txs[param]?{hash:param,input:txs[param].input??'0x'}:null
     return {hash:hash(1000+Number(param)),timestamp:'0x'+(T0/1000+Number(param)*60).toString(16)}
   }
 }
@@ -108,6 +118,50 @@ test('each payout gets the verdict that the transaction shows',async()=>{
     [8,'OTHER_TOKEN',0n,{other:{label:who(77),amount:null}}],[9,'OTHER_RECIPIENT',0n,{went:who(6)}],[10,'OTHER_RECIPIENT',0n,{}],
     [11,'NO_TRANSFER',0n,{}],[12,'FAILED',0n,{}],[13,'NOT_FOUND',null,{}],[14,'NO_TRANSFER',0n,{}]])
 })
+test('a payout that failed inside a transaction that went through is named as such, with the reason the wallet left',async()=>{
+  const short='5a154675'+pad(0)+pad(64)+pad(100)+sentence
+  const txs={
+    // The balance did not cover the payout and the wallet's own fee, so neither moved.
+    [hash(1)]:{logs:ended(1,{why:short}),input:asks([who(5),10_000_000],[who(9),11_000])},
+    // One operation of two failed, and the other one paid someone else the same amount.
+    [hash(2)]:{moves:[[who(6),10_000_000,{from:who(3)}]],logs:[...ended(2,{why:'e450d38c'+pad(1)+pad(2)+pad(3)}),...ended(3,{ok:true})],input:asks([who(5),10_000_000],[who(6),10_000_000])},
+    // Failed for another reason, for none that it left, or for one of two that is not the balance.
+    [hash(3)]:{logs:ended(1,{why:'08c379a0'+pad(32)+pad(6)+hex('paused').padEnd(64,'0')}),input:asks([who(5),10_000_000])},
+    [hash(4)]:{logs:ended(1),input:asks([who(5),10_000_000,{from:who(1)}])},
+    [hash(5)]:{logs:[...ended(1,{why:'f4d678b8'}),...ended(2)],input:asks([who(5),9_500_000],[who(5),10_000_000])},
+    // A Safe records its failure in its own way. The call is enough.
+    [hash(6)]:{input:asks([who(5),9_990_000])},
+    // The same words from a contract that is no entry point say nothing.
+    [hash(7)]:{logs:ended(1,{why:'f4d678b8',at:who(44)}),input:asks([who(5),10_000_000])}}
+  const results=await check(list(...[1,2,3,4,5,6,7].map(n=>base('p'+n,n,who(5),'10')),base('paid in the same one',2,who(6),'10'),base('the fee',1,who(9),'0.011')),txs)
+  assert.deepEqual(results.map(r=>[r.row.id,r.verdict,r.arrived,r.detail]),[
+    ['p1','FAILED_INSIDE',0n,{tried:10_000_000n,poor:true}],['p2','FAILED_INSIDE',0n,{tried:10_000_000n,poor:true}],['p3','FAILED_INSIDE',0n,{tried:10_000_000n}],
+    ['p4','FAILED_INSIDE',0n,{tried:10_000_000n}],['p5','FAILED_INSIDE',0n,{tried:10_000_000n}],['p6','FAILED_INSIDE',0n,{tried:9_990_000n}],['p7','FAILED_INSIDE',0n,{tried:10_000_000n}],
+    ['paid in the same one','ARRIVED',10_000_000n,{}],['the fee','FAILED_INSIDE',0n,{tried:11_000n,poor:true}]])
+  const lines=reportCsv(results,[]).split('\r\n')
+  assert.match(lines[1],/,FAILED_INSIDE,10,0,-10,,,2026-01-02T00:01:00\.000Z,,"tried 10, balance too low",,/)
+  assert.match(lines[6],/,tried 9\.99,,/)
+  assert.deepEqual([summarize(results,[]).verdicts.FAILED_INSIDE,summarize(results,[]).money[0].short],[8,'70.011'])
+})
+test('a call that names the recipient without paying it, or pays in another token, is no attempt',async()=>{
+  const row=list(base('a',1,who(5),'10')),odd=asks([who(5),10_000_000])
+  const verdict=async(input,over)=>{const [r]=await check(row,{[hash(1)]:{input}},over?{over}:{});return r.verdict}
+  assert.equal(await verdict(odd),'FAILED_INSIDE')
+  for(const input of ['0x',asks([who(6),10_000_000]),asks([who(5),0]),asks([who(5),10_000_000,{token:who(77)}]),'0x'+pad(usdcOnBase)+pad(who(5))+pad(10_000_000),odd.replace('0x765e827f','0x7'),odd.slice(0,-2)])
+    assert.equal(await verdict(input),'NO_TRANSFER',input)
+  // The call explains and does not decide, so one source is enough for it, and none leaves the plain result.
+  const without=(method,params)=>{if(method==='eth_getTransactionByHash')throw Error('down');return chain({[hash(1)]:{}})(method,params)}
+  const another=(method,params)=>method==='eth_getTransactionByHash'?{hash:hash(2),input:odd}:chain({[hash(1)]:{}})(method,params)
+  assert.equal(await verdict(odd,{[one]:without}),'FAILED_INSIDE')
+  assert.equal(await verdict(odd,{[one]:without,[two]:another}),'NO_TRANSFER')
+})
+test('the call is asked for only when something did not arrive',async()=>{
+  const asked=[],txs={[hash(1)]:{moves:[[who(5),10_000_000]],input:asks([who(5),10_000_000])},[hash(2)]:{failed:true},[hash(3)]:{moves:[[who(6),1]]}}
+  const {rows}=parsePayouts(list(base('a',1,who(5),'10'),base('b',2,who(5),'10'),base('c',3,who(5),'10'),base('d',4,who(5),'10')))
+  await checkPayouts(rows,{call:async(source,method,params)=>{if(method==='eth_getTransactionByHash')asked.push(params[0]);return calls(txs)(source,method,params)}})
+  assert.deepEqual(asked,[hash(3)])
+})
+
 test('one transfer pays one row: exact matches first, then what is left',async()=>{
   const txs={
     // One transaction pays three people, the third in two parts.
