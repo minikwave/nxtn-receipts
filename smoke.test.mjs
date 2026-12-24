@@ -29,7 +29,7 @@ test('local comparison blocks connections and the directory image is a 400px PNG
  const p=await fetch(root+'/nexton-400.png');assert.equal(p.headers.get('content-type'),'image/png');
  const buf=Buffer.from(await p.arrayBuffer());assert.equal(buf.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
  assert.equal(buf.readUInt32BE(16),400);assert.equal(buf.readUInt32BE(20),400);
- assert.equal((await (await fetch(root+'/health')).json()).version,'2.9');
+ assert.equal((await (await fetch(root+'/health')).json()).version,'2.10');
 });
 
 test('Arbitrum One live pages use the public Alchemy path and offline pages remain offline',async t=>{
