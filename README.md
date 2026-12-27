@@ -209,7 +209,7 @@ The result and the saved counts say whether the terms were typed (`MANUAL`) or t
 
 ## Payout review · event claim register
 
-A payout review looks at one order. On its own it cannot see that a second order, perhaps reviewed by someone else at the same moment, lists the same transfer as its payout. The optional event claim register closes that gap. Save a new register from `/payout`, then add it, with an organization ID, to each review.
+A payout review looks at one order. On its own it cannot see that a second order, perhaps reviewed by someone else at the same moment, lists the same transfer as its payout. The optional event claim register compares the orders present in the selected copies. It cannot see unshared copies or later changes. Save a new register from `/payout`, then add it, with an organization ID, to each review.
 
 | Situation | Result |
 | --- | --- |
@@ -226,10 +226,20 @@ Each register has a lifetime budget of **10,000 CLAIM records**, plus one reserv
 
 The screen reports the CLAIM budget and total event count separately. A saved file above the previous 10,000-event or 2 MB limit cannot be opened by the old application; all reviewers sharing it must use this version. Existing files and their fingerprints remain valid. Preserve all copies and history when the claim budget is exhausted. There is no automatic compaction, deletion or rotation into a new register, which would separate the fingerprints and lose cross-order context.
 
+### Offline register handoff
+
+Every local review with a register now keeps `REGISTER_SCOPE`, even when all supplied rows and copies agree. `CLEAR` means new claims were recorded within those copies; it does not mean the team supplied every copy. `RETRY` means the selected state did not need a new claim. Neither state reserves an event for the whole team.
+
+Save both the resulting register and `NEXTON_Register_Handoff.json`. The note records the number of selected files, distinct states and repeated states, the SHA-256 digests of the canonical input states, and the output register's digest and counts. It contains no file names, order IDs, organization IDs, transaction hashes, addresses, amounts or individual event/order fingerprints. Digests refer to the canonical LF-terminated register text, not to arbitrary file line endings. Keep the note within the reviewing team.
+
+The output must preserve every selected input's historical claim and release. The note always says `scope: SELECTED_COPIES_ONLY`, `completeness: UNVERIFIED`, `authenticated: false`, `atomicReservation: false`, `settlement: false` and `mayPay: false`. A zero conflict count is not an ownership or completeness attestation. The count-only review export remains version 2 and carries `REGISTER_SCOPE` without the state digests.
+
+Cancellation also prepares a handoff note and a repeatable result-download button. A browser download request is not proof that a file was saved or copied to the team's canonical location. Assign that location, a custodian and the copy-collection cutoff before using a handoff operationally; the [register handoff runbook](docs/REGISTER_HANDOFF.md) gives the procedure. No shared backend, remote upload or atomic reservation is added by this change.
+
 ## Payout review · where to look again
 
 A withheld review now says where the evidence sits. Under the reason, **Where to look** lists every reason found at the stage where the review stopped, each with its CSV rows (the header is row 1), the receipt files by their position in the selection (#1 is the first file the browser passes) and, for `TERMS_MISMATCH`, the typed amounts that differ from the quote and fill records. A difference in asset, recipient or amount points only at the files that differ. The first reason in the list is still the result's reason, in the same order of checks as before. A repeated receipt that counts once is located the same way without withholding the totals. File names appear next to the positions only when the reviewer ticks the box, and only on that device.
 
-Missing history is reported with every local result, withheld or not. `NO_PRIOR` means the CSV had no PRIOR rows, so an earlier credit of the same transfer cannot be seen. `NO_REGISTER` means no event claim register was added, so another order listing the same transfer was not checked. Neither warning blocks a review, and nothing in a result turns into a payable state.
+Missing or incomplete history is reported with every local result, withheld or not. `NO_PRIOR` means the CSV had no PRIOR rows, so an earlier credit of the same transfer cannot be seen. `NO_REGISTER` means no event claim register was added, so another order listing the same transfer was not checked. `REGISTER_SCOPE` means only the selected copies were compared and other reviewers' latest copies remain unverified. These warnings do not block a local review, and nothing in a result turns into a payable state.
 
 Locations stay on the screen. The saved counts (version 2) keep, per reason, how many rows, files and typed fields it points at, plus the warning codes. Row numbers, file positions, file names, fingerprints and amounts are left out, and the file keeps `review: HUMAN_REQUIRED`, `authenticated: false`, `settlement: false` and `mayPay: false`.
