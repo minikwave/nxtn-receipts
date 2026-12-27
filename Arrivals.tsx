@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import {checkPayouts,columns,countsOnly,fetchCall,limits,parsePayouts,reportCsv,summarize,verdicts,type Field,type Result,type Unread,type Verdict} from './src/lib/v2/arrivals';
+import {checkPayouts,columns,countsOnly,fetchCall,limits,needsAttention,parsePayouts,reportCsv,summarize,verdicts,type Field,type Result,type Unread,type Verdict} from './src/lib/v2/arrivals';
 import {sampleList} from './src/lib/v2/arrivals-sample';
 import {bindPaperFile} from './src/lib/v2/paper-file';
 import {rails,showAddress} from './src/lib/v2/rails';
@@ -18,7 +18,7 @@ const field:Record<Field,[string,string]>={
  CHAIN:['지원하지 않는 체인입니다.','This network is not supported.'],ASSET:['이 체인에서 지원하지 않는 토큰입니다.','This token is not supported on this network.'],
  HASH:['거래 해시의 형식이 다릅니다.','The transaction hash has the wrong form.'],RECIPIENT:['받는 주소가 이 체인의 주소가 아닙니다.','The recipient is not an address of this network.'],
  SENT:['보낸 금액을 읽을 수 없습니다.','The sent amount cannot be read.'],QUOTED:['안내한 금액을 읽을 수 없습니다.','The quoted amount cannot be read.'],
- TIME:['안내한 시각에 시간대가 필요합니다. 예: 2026-11-13T04:00:00Z','The quote time needs its time zone, as in 2026-11-13T04:00:00Z.']
+ TIME:['안내한 시각은 실제 날짜와 시간대가 필요합니다. 예: 2026-11-13T04:00:00Z','The quote time needs a valid calendar date and time zone, as in 2026-11-13T04:00:00Z.']
 };
 const errors:Record<string,[string,string]>={
  HEADER:['첫 줄에 chain, asset, tx_hash, sent 열이 하나씩 있어야 합니다.','The first line needs one column each for chain, asset, tx_hash and sent.'],
@@ -52,7 +52,7 @@ export default function Arrivals({ko}:{ko:boolean}){
    const results=await checkPayouts(rows,{call:fetchCall(mine.signal),signal:mine.signal,progress:(done,all)=>{if(!mine.signal.aborted)setProgress([done,all])}});
    if(mine.signal.aborted)return;
    setView({results,unread,sample});
-   setFilter(results.some(attention)||unread.length?'CHECK':'ALL');
+   setFilter(results.some(needsAttention)||unread.length?'CHECK':'ALL');
   }catch(e){
    if(mine.signal.aborted)return;
    const key=e instanceof Error?e.message:'';
@@ -68,9 +68,9 @@ export default function Arrivals({ko}:{ko:boolean}){
  };
 
  const summary=view&&summarize(view.results,view.unread);
- const shown=view?view.results.filter(r=>filter==='ALL'||(filter==='CHECK'?attention(r):r.verdict===filter)):[];
+ const shown=view?view.results.filter(r=>filter==='ALL'||(filter==='CHECK'?needsAttention(r):r.verdict===filter)):[];
  const lost=view&&(filter==='ALL'||filter==='CHECK')?view.unread:[];
- const checks=view?view.results.filter(attention).length+view.unread.length:0;
+ const checks=summary?.needsReview??0;
  const status=progress?t(`조회처 두 곳에서 ${progress[1]}건 가운데 ${progress[0]}건을 확인했습니다.`,`Read ${progress[0]} of ${progress[1]} transactions from two sources.`)
   :error||(view?.sample?t('공개된 거래로 만든 예시입니다. 고객의 지급이 아니고, 문제를 보여 주려고 일부 값을 일부러 틀리게 적었습니다.','A sample made from public transactions. They are not customer payouts, and some values are wrong on purpose.'):'');
  return <main className="nx-home nx-batch nx-arrivals">
@@ -91,13 +91,16 @@ export default function Arrivals({ko}:{ko:boolean}){
   <div role="status" id="arrivals-status" aria-live="polite">{status}</div>
   {view&&summary&&<section id="arrivals-results">
    <h2>{checks?t(`${summary.rows}건 가운데 ${checks}건을 확인하세요`,`${checks} of ${summary.rows} payouts need a look`):t(`${summary.rows}건이 모두 전액 도착했습니다`,`All ${summary.rows} payouts arrived in full`)}</h2>
+   <p id="arrivals-observation-scope">{t(
+    `수취인 주소까지 대조한 관측 ${view.results.filter(r=>r.parts>0&&r.row.recipient!==null).length}건 · 주소 없이 금액만 대조 ${summary.notices.NO_RECIPIENT}건 · 한 시간 이내 관측 ${summary.notices.RECENT}건`,
+    `Recipient-matched observations ${view.results.filter(r=>r.parts>0&&r.row.recipient!==null).length} · Amount-only matches ${summary.notices.NO_RECIPIENT} · Recorded within the last hour ${summary.notices.RECENT}`)}</p>
    <div className="arrive-money">{summary.money.map(m=><dl key={m.symbol}>
     <div><dt>{t(`보낸 ${m.symbol}`,`${m.symbol} sent`)}</dt><dd>{grouped(m.sent)}</dd></div>
     <div><dt>{t('도착 확인','Seen to arrive')}</dt><dd>{grouped(m.arrived)}</dd></div>
     <div data-off={m.short!=='0'}><dt>{t('도착하지 않음','Did not arrive')}</dt><dd>{grouped(m.short)}</dd></div>
     <div data-off={m.unknown!=='0'}><dt>{t('확인 못 함','Not confirmed')}</dt><dd>{grouped(m.unknown)}</dd></div>
    </dl>)}</div>
-   {summary.minutes&&<p id="arrivals-minutes">{t(`안내한 시각을 적은 ${summary.minutes.rows}건은 도착까지 가운데 값 ${span(summary.minutes.middle,true)}, 가장 늦은 것 ${span(summary.minutes.slowest,true)}이 걸렸습니다.`,`For the ${summary.minutes.rows} payouts with a quote time, the median wait was ${span(summary.minutes.middle,false)} and the longest ${span(summary.minutes.slowest,false)}.`)}</p>}
+   {summary.minutes&&<p id="arrivals-minutes">{t(`안내한 시각을 적은 ${summary.minutes.rows}건은 도착까지 중앙값 ${span(summary.minutes.middle,true)}, 가장 늦은 것 ${span(summary.minutes.slowest,true)}이 걸렸습니다.`,`For the ${summary.minutes.rows} payouts with a quote time, the median wait was ${span(summary.minutes.middle,false)} and the longest ${span(summary.minutes.slowest,false)}.`)} <small>{t('건수가 짝수이면 가운데 두 시간의 평균입니다.','For an even count, the median is the mean of the two middle waits.')}</small></p>}
    <div className="nx-filters" role="group" aria-label={t('결과별로 보기','Filter by result')}>
     {(['CHECK','ALL',...verdicts] as const).map(key=>{
      const n=key==='CHECK'?checks:key==='ALL'?summary.rows:summary.verdicts[key];
@@ -134,7 +137,6 @@ export default function Arrivals({ko}:{ko:boolean}){
   <div className="nx-bactions"><a href={'/payout'+(ko?'?lang=ko':'')}>{t('한 건의 견적과 지급 차이 검토','Review the quote and payout of one order')} →</a></div>
  </main>;
 }
-const attention=(r:Result)=>r.verdict!=='ARRIVED'||r.notices.some(n=>n==='BELOW_QUOTE'||n==='REPEAT'||n==='BEFORE_QUOTE');
 function span(minutes:number,ko:boolean){
  if(minutes<1){const s=Math.round(minutes*60);return ko?`${s}초`:`${s} s`}
  if(minutes<90){const m=Math.round(minutes);return ko?`${m}분`:`${m} min`}
@@ -163,7 +165,8 @@ function Item({r,t,ko}:{r:Result;t:(k:string,e:string)=>string;ko:boolean}){
   SAME_TRANSFER:()=>t(`CSV ${lines(d.sameAs!)}행과 같은 전송입니다. 한 건을 두 번 적었는지, 보내지 않은 지급이 있는지 확인하세요.`,`This is the transfer of CSV row ${lines(d.sameAs!)}. Either one payout is listed twice or one was never sent.`),
   NOT_FOUND:()=>d.foundOn?t(`${row.rail.name}에는 없고 ${d.foundOn.join(', ')}에 있는 거래입니다. 체인을 확인하세요.`,`${row.rail.name} does not have this transaction, but ${d.foundOn.join(', ')} does. Check the network.`)
    :t('두 조회처 모두 이 거래를 모릅니다. 해시와 체인을 확인하세요.','Neither source knows this transaction. Check the hash and the network.'),
-  UNCLEAR:()=>d.source==='SEVERAL'?t('한 거래에 전송이 여러 건 있습니다. 목록에 받는 주소를 넣으면 구분할 수 있습니다.','The transaction holds several transfers. Add the recipient to your list to tell them apart.')
+  UNCLEAR:()=>d.source==='ALLOCATION'?t('같은 거래의 전송이 여러 지급 행에 대응합니다. 주문별 이체 이벤트와 원장을 대조해 지급을 구분하세요.','Several payout rows match the same transfers. Review the order-to-event mapping in the ledger before attributing these amounts.')
+   :d.source==='SEVERAL'?t('한 거래에 전송이 여러 건 있습니다. 목록에 받는 주소를 넣으면 구분할 수 있습니다.','The transaction holds several transfers. Add the recipient to your list to tell them apart.')
    :d.source==='DIFFER'?t('두 조회처의 내용이 서로 다릅니다. 잠시 뒤 다시 점검하세요.','The two sources show different things. Check again later.')
    :d.source==='ONE_SOURCE'?t('조회처 한 곳에만 있는 거래입니다. 잠시 뒤 다시 점검하세요.','Only one source has this transaction. Check again later.')
    :t('조회처가 답하지 않았습니다. 잠시 뒤 다시 점검하세요.','A source did not answer. Check again later.')

@@ -5,11 +5,21 @@
 import {sha256Hex} from './sha256.ts'
 
 export const claimKind='NEXTON_EVENT_CLAIMS'
-export const claimLimits={bytes:2_000_000,entries:10_000,files:10,rounds:1000}
+// Each accepted CLAIM reserves one RELEASE slot for its entire lifetime. A legacy register
+// containing 10,000 CLAIMs can therefore still cancel every order without deleting history.
+export const claimLimits={bytes:4_000_000,entries:20_000,claims:10_000,files:10,rounds:1000}
 export type ClaimEntry={type:'CLAIM'|'RELEASE'; event:string; order:string; round:number}
 export type Register={version:1; kind:typeof claimKind; register:string; mayPay:false; entries:ClaimEntry[]}
 
 function must(ok:unknown,code='REGISTER'):asserts ok{if(!ok)throw Error(code)}
+const claimCount=(r:Register)=>r.entries.filter(e=>e.type==='CLAIM').length
+function checkCapacity(r:Register,code='REGISTER_FULL'){
+  must(r.entries.length<=claimLimits.entries&&claimCount(r)<=claimLimits.claims,code)
+}
+export function registerCapacity(r:Register){
+  const claims=claimCount(r)
+  return {claims,events:r.entries.length,releases:r.entries.length-claims}
+}
 const hex=(s:unknown,n:number)=>typeof s==='string'&&s.length===n&&/^[0-9a-f]+$/.test(s)
 export const validId=(s:unknown)=>typeof s==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/.test(s)
 // The register ID is random per register and salts every fingerprint, so two registers never
@@ -69,6 +79,7 @@ export function readRegister(raw:string):Register{
     return {type:e.type,event:e.event,order:e.order,round:e.round}
   })
   const r:Register={version:1,kind:claimKind,register:x.register,mayPay:false,entries}
+  checkCapacity(r,'REGISTER')
   checkRounds(r)
   // Only the exact text this page writes is accepted. Hand edits, reordering, repeated keys
   // and repeated entries all change the text.
@@ -82,7 +93,7 @@ export function mergeRegisters(raws:string[]):Register{
   const union=new Map<string,ClaimEntry>()
   for(const r of list)for(const e of r.entries)union.set([e.type,e.event,e.order,e.round].join(':'),e)
   const merged:Register={...list[0],entries:[...union.values()]}
-  must(merged.entries.length<=claimLimits.entries,'REGISTER_FULL')
+  checkCapacity(merged)
   checkRounds(merged)
   return merged
 }
@@ -132,7 +143,7 @@ export function checkClaims(r:Register,organization:string,orderId:string,identi
   let stale=0
   for(const [event,holders] of byEvent)if(holders.has(mine)&&!listed.has(event))stale++
   const next:Register={...r,entries:[...r.entries,...added]}
-  must(next.entries.length<=claimLimits.entries,'REGISTER_FULL')
+  checkCapacity(next)
   return {next,order:mine,events:prints.length,recorded:added.length,contested,stale,others:[...others].sort(),contestedIdentities}
 }
 // Cancelling an order releases every claim it holds. Reviewing it again opens a new round.
@@ -144,7 +155,7 @@ export function releaseOrder(r:Register,organization:string,orderId:string){
     if(round)added.push({type:'RELEASE',event,order:mine,round})
   }
   const next:Register={...r,entries:[...r.entries,...added]}
-  must(next.entries.length<=claimLimits.entries,'REGISTER_FULL')
+  checkCapacity(next)
   return {next,order:mine,released:added.length}
 }
 export function registerSummary(r:Register){

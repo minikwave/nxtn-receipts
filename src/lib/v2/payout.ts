@@ -5,7 +5,7 @@ import {readTransfer, utcInstant} from './recheck.ts'
 import {orders19, reconcile19, schema, limits} from './orders.ts'
 import {inspectBatch} from './batch.ts'
 import {linkExecution, maxRecordBytes} from './execution.ts'
-import {mergeRegisters, checkClaims, writeRegister, claimLimits} from './claims.ts'
+import {mergeRegisters, checkClaims, writeRegister, claimLimits, registerCapacity} from './claims.ts'
 
 export const payoutSchema='order_id,sender,'+schema
 // gross, fee and swap may stay empty when quote and fill records supply them.
@@ -47,7 +47,7 @@ export type ClaimInput={organization:string; registers:string[]}
 // CONTESTED: another order holds a listed event. CHANGED: this order holds events it no longer lists.
 // copies: register files merged for this review. register: the merged text with this order's new claims.
 export type ClaimResult={state:'CLEAR'|'RETRY'|'CONTESTED'|'CHANGED'; events:number; recorded:number;
-  contested:number; stale:number; order:string; others:string[]; copies:number; register:string}
+  contested:number; stale:number; order:string; others:string[]; copies:number; register:string; capacity:ReturnType<typeof registerCapacity>}
 // Where a reviewer finds the evidence again for one reason. rows: payout CSV rows, header = row 1.
 // files: positions of the selected transfer files in the order the browser passed them, first = 1.
 // fields: typed amounts that differ from the quote and fill records. For the current screen only:
@@ -123,7 +123,7 @@ export function reviewPayout(terms:Terms,csv:string,files:string[],executionReco
       const c=checkClaims(mergeRegisters(claimInput.registers),claimInput.organization,terms.orderId,list.map(x=>x.identity))
       claims={state:c.contested?'CONTESTED':c.stale?'CHANGED':c.recorded?'CLEAR':'RETRY',events:c.events,recorded:c.recorded,
         contested:c.contested,stale:c.stale,order:c.order,others:c.others,copies:claimInput.registers.length,
-        register:writeRegister(c.next)}
+        register:writeRegister(c.next),capacity:registerCapacity(c.next)}
       if(c.contested)throw new Held([at('CLAIMED',list.filter(x=>c.contestedIdentities.includes(x.identity)).map(x=>x.n))])
       // Stale claims belong to rows this CSV no longer has, so there is no row to point at.
       guard(!c.stale,'CLAIM_CHANGED')

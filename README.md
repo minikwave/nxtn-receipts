@@ -16,9 +16,13 @@ Open `/arrivals` or `/arrivals?lang=ko` and add a CSV of payouts you already sen
 | Payout failed inside | The transaction went through and the payout in it did not. Smart accounts (ERC-4337) and Safe wallets can end like this: the transaction's own status is success, and nothing reached the recipient. The page finds the transfer that the call asked for, and names a balance that was too small when the wallet left that reason |
 | Listed twice | Another row already uses the transfer. Either one payout is listed twice or one was never sent |
 | Not found | Two sources do not know the hash. If another network does, it is named |
-| Not confirmed | Fewer than two sources answered, or they disagree |
+| Not confirmed | Fewer than two sources answered, they disagree, or several payout rows match the same remaining transfers (`ALLOCATION`) |
 
 It also points out amounts below the quote, the same amount sent to the same address within a day, and how long each payout took from the quote.
+
+Exact single-transfer matches are assigned first. Split transfers are added only when the remaining transfers belong to one unresolved payout row. If several rows can use the same transfers, each stays unconfirmed; an order-to-event mapping from the ledger is needed. Reordering the CSV does not assign those split amounts to a different order.
+
+The heading, **To check** filter and saved `needsReview` count include every notice, including a missing recipient and a transfer recorded within the last hour. An amount-only match therefore remains visible for review. The median wait is the middle value for an odd count and the mean of the two middle values for an even count. Only nonnegative, known waits are counted. Quote times require a real calendar date and a time zone; an unusable chain timestamp leaves the wait unknown while preserving the transfer observation and CSV export.
 
 * **Columns**: `chain`, `asset`, `tx_hash` and `sent` are required. `recipient`, `quoted`, `quoted_at` and `id` are optional, the order is free and other columns are ignored. A time needs its zone.
 * **Networks**: Ethereum, BNB Smart Chain, Polygon, Avalanche, XDC Network, Arbitrum One, Base, OP Mainnet and Tron, for USDC and USDT. XDC has USDC only and Tron has USDT only. Tokens are matched by contract, never by symbol. [rails.ts](src/lib/v2/rails.ts) lists the contracts and the sources. Solana is not included, because only one source answers a browser without a key.
@@ -217,6 +221,10 @@ A payout review looks at one order. On its own it cannot see that a second order
 | Two organizations use the same order ID | The organization ID is part of the order fingerprint, so they are two orders |
 
 The register stores fingerprints only: SHA-256 of `NEXTON_EVENT_CLAIMS_V1`, the kind (`EVENT` or `ORDER`), the register's random ID and the value, one per line. No order ID, organization ID, hash, address or amount is written. Anyone who holds the register and knows a value can still test a fingerprint, so keep the register within the reviewing team. Only the exact text the page writes is accepted (`REGISTER`), copies of different registers are never merged (`REGISTER_MISMATCH`), and the saved counts carry claim counts without fingerprints. A register records what each order asserted. It does not prove who owns a transfer, and it never makes a payout, reissue or settlement decision: the file keeps `mayPay: false`.
+
+Each register has a lifetime budget of **10,000 CLAIM records**, plus one reserved RELEASE record per claim, for **20,000 total events / 4 MB**. Claims and releases both remain in the version 1 canonical format, including all earlier rounds and conflicting claims. Reading, merging, recording and cancellation use the same limits. A valid legacy register with 10,000 claims can still release every active claim. Releasing an order does not free its consumed claim budget; resuming consumes a new claim and each event/order pair retains the existing 1,000-round limit. Identical retries add nothing even when the claim budget is full. Merging copies must also fit the claim budget.
+
+The screen reports the CLAIM budget and total event count separately. A saved file above the previous 10,000-event or 2 MB limit cannot be opened by the old application; all reviewers sharing it must use this version. Existing files and their fingerprints remain valid. Preserve all copies and history when the claim budget is exhausted. There is no automatic compaction, deletion or rotation into a new register, which would separate the fingerprints and lose cross-order context.
 
 ## Payout review · where to look again
 
