@@ -15,6 +15,7 @@ const label:Record<Verdict,[string,string]>={
  SAME_TRANSFER:['두 번 적힘','Listed twice'],NOT_FOUND:['거래 없음','Not found'],UNCLEAR:['확인 못 함','Not confirmed']
 };
 const field:Record<Field,[string,string]>={
+ COLUMNS:['첫 줄과 열 수가 다릅니다. 빈칸의 구분자를 남기고 금액에 쉼표가 있으면 큰따옴표로 묶어 주세요.','The column count differs from the header. Keep separators for empty cells and quote amounts containing commas.'],
  CHAIN:['지원하지 않는 체인입니다.','This network is not supported.'],ASSET:['이 체인에서 지원하지 않는 토큰입니다.','This token is not supported on this network.'],
  HASH:['거래 해시의 형식이 다릅니다.','The transaction hash has the wrong form.'],RECIPIENT:['받는 주소가 이 체인의 주소가 아닙니다.','The recipient is not an address of this network.'],
  SENT:['보낸 금액을 읽을 수 없습니다.','The sent amount cannot be read.'],QUOTED:['안내한 금액을 읽을 수 없습니다.','The quoted amount cannot be read.'],
@@ -122,7 +123,7 @@ export default function Arrivals({ko}:{ko:boolean}){
    <p>{t('첫 줄에 열 이름을 적습니다. chain, asset, tx_hash, sent는 꼭 있어야 하고 순서는 상관없습니다. 모르는 열은 건너뜁니다.','Name the columns in the first line. chain, asset, tx_hash and sent are required, in any order. Other columns are ignored.')}</p>
    <ul>
     <li><code>recipient</code> {t('받는 주소입니다. 비우면 같은 금액의 전송이 있는지만 봅니다.','The recipient. Without it, only a transfer of the same amount is looked for.')}</li>
-    <li><code>sent</code> {t('보낸 금액입니다. 토큰 단위의 소수로 적습니다.','The amount you sent, in token units with decimals.')}</li>
+    <li><code>sent</code> {t('보낸 금액입니다. 1234.50 또는 "1,234.50"처럼 적어 주세요.','The amount in token units. Use 1234.50 or "1,234.50".')}</li>
     <li><code>quoted</code> {t('고객에게 안내한 금액입니다. 같은 토큰일 때만 적습니다.','The amount you promised the customer, in the same token.')}</li>
     <li><code>quoted_at</code> {t('안내한 시각입니다. 시간대까지 적으면 도착까지 걸린 시간을 셉니다.','When you promised it, with the time zone. The page then counts how long the payout took.')}</li>
     <li><code>id</code> {t('내부 지급 번호입니다. 조회처로 보내지 않습니다.','Your payout id. It is not sent to the sources.')}</li>
@@ -179,6 +180,6 @@ function Item({r,t,ko}:{r:Result;t:(k:string,e:string)=>string;ko:boolean}){
  return <li data-row={row.n} data-result={r.verdict}>
   <div className="arrive-line"><b>{row.id||t(`${row.n}행`,`Row ${row.n}`)}</b><span>{t(...label[r.verdict])}</span><i>{money(row.sent)}</i></div>
   <p>{why[r.verdict]()}{more.map(m=><span key={m}> {m}</span>)}</p>
-  <small>{t(`CSV ${row.n}행`,`CSV row ${row.n}`)}, {row.rail.name}{r.at!==null&&<>, {new Date(r.at).toISOString().slice(0,16).replace('T',' ')} UTC{r.minutes!==null&&r.minutes>=0&&<> ({t(`안내한 뒤 ${span(r.minutes,true)}`,`${span(r.minutes,false)} after the quote`)})</>}</>}, <a href={row.rail.explorer+(row.rail.base58?row.hash.slice(2):row.hash)} target="_blank" rel="noreferrer noopener">{t('탐색기에서 보기','Open in the explorer')}</a></small>
+  <small>{t(`CSV ${row.n}행`,`CSV row ${row.n}`)}, {row.rail.name}{r.at!==null&&<>, {t('거래 기록 시각','Transaction time')} {new Date(r.at).toISOString().slice(0,16).replace('T',' ')} UTC{r.minutes!==null&&r.minutes>=0&&<> ({t(`안내한 뒤 ${span(r.minutes,true)}`,`${span(r.minutes,false)} after the quote`)})</>}</>}, <a href={row.rail.explorer+(row.rail.base58?row.hash.slice(2):row.hash)} target="_blank" rel="noreferrer noopener">{t('탐색기에서 보기','Open in the explorer')}</a></small>
  </li>;
 }

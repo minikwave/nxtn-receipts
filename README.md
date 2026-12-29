@@ -26,6 +26,8 @@ The heading, **To check** filter and saved `needsReview` count include every not
 
 * **Columns**: `chain`, `asset`, `tx_hash` and `sent` are required. `recipient`, `quoted`, `quoted_at` and `id` are optional, the order is free and other columns are ignored. A time needs its zone.
 * **Networks**: Ethereum, BNB Smart Chain, Polygon, Avalanche, XDC Network, Arbitrum One, Base, OP Mainnet and Tron, for USDC and USDT. XDC has USDC only and Tron has USDT only. Tokens are matched by contract, never by symbol. [rails.ts](src/lib/v2/rails.ts) lists the contracts and the sources. Solana is not included, because only one source answers a browser without a key.
+* **CSV rows**. Match the header width, keeping a separator for each empty cell. In a comma-separated file use `1234.50` or `"1,234.50"`. Rows with extra or missing cells are marked `NOT_READ` with reason `COLUMNS` and identified only by row number. They do not enter lookups or totals.
+* **Times**. The page shows the transaction time. The CSV records `arrived_at` only for a transfer attributed to that row with a known timestamp, including short or excess transfers. Check the verdict and notices before interpreting the time.
 * **What leaves the browser**: transaction hashes, to the sources listed on the page. Addresses, amounts and payout ids do not. The list is not stored.
 * **Limits**: the check sees token transfers on the chain. It cannot see bank legs, who owns an address, or whether a payout was owed. Nothing on the page authorizes a payment or a refund.
 
