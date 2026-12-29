@@ -4,7 +4,7 @@
 
 `/quote-to-payout/` is the page of a separate project by the same team, the entry for the BNB Privacy Hackathon. Its source is [minikwave/quote-to-payout](https://github.com/minikwave/quote-to-payout). The folder `quote-to-payout/` is a build of it, made and copied with `node sync-site.mjs ../quote-to-payout`, and `source.json` in it names the commit. It has its own headers in `site.mjs`, because it talks to BNB Smart Chain testnet and to Zama's testnet service. Receipts keeps its own rules and its own release number.
 
-## 2.10 · Payout arrival check
+## 2.11 · Payout arrival check
 
 Open `/arrivals` or `/arrivals?lang=ko` and add a CSV of payouts you already sent, up to 300 rows. For each transaction the browser reads public sources run by different operators. A payout counts as arrived only when two of them name the same block and show the same transfer of the right token to the right address. When something is off, the page says what the transaction itself shows:
 
