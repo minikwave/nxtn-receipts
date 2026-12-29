@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {createHash} from 'node:crypto'
 import {reviewPayout,readPayoutFiles,countReport} from '../src/lib/v2/payout.ts'
-import {newRegister,writeRegister,readRegister,mergeRegisters,checkClaims,releaseOrder,registerSummary,
+import {newRegister,writeRegister,readRegister,mergeRegisters,checkClaims,releaseOrder,registerSummary,registerCapacity,
   eventPrint,orderPrint,claimLimits} from '../src/lib/v2/claims.ts'
 import {sha256Hex} from '../src/lib/v2/sha256.ts'
 import {one,second,terms,receipt,csv,line} from './payout-fixture.mjs'
@@ -172,11 +172,69 @@ test('the organization ID is checked like an order ID',()=>{
   assert.equal(review({organization:'T'.repeat(48)}).claims.state,'CLEAR')
 })
 test('a full register refuses new claims',()=>{
-  const entries=Array.from({length:claimLimits.entries},(_,i)=>({type:'CLAIM',event:sha256Hex('e'+i),order:'0'.repeat(64),round:1}))
+  const entries=Array.from({length:claimLimits.claims},(_,i)=>({type:'CLAIM',event:sha256Hex('e'+i),order:'0'.repeat(64),round:1}))
   const full=writeRegister({...newRegister(ID),entries})
-  assert.equal(readRegister(full).entries.length,claimLimits.entries)
+  assert.equal(readRegister(full).entries.length,claimLimits.claims)
   const r=review({registers:[full]})
   assert.equal(r.reason,'REGISTER_FULL');assert.equal(r.claims,null)
+})
+test('a legacy register with 10,000 active claims can release every claim and reimport its history',()=>{
+  const identities=Array.from({length:claimLimits.claims},(_,i)=>'synthetic-event-'+i)
+  const full=checkClaims(newRegister(ID),'TEAM-A','TEST-1',identities).next
+  const before=writeRegister(full)
+  assert.equal(full.entries.length,10_000)
+  assert.ok(before.length<=2_000_000)
+  const retry=checkClaims(readRegister(before),'TEAM-A','TEST-1',identities)
+  assert.equal(retry.recorded,0)
+  assert.equal(writeRegister(retry.next),before)
+  const released=releaseOrder(readRegister(before),'TEAM-A','TEST-1')
+  assert.equal(released.released,10_000)
+  assert.deepEqual(registerCapacity(released.next),{claims:10_000,events:20_000,releases:10_000})
+  const saved=writeRegister(released.next)
+  assert.ok(saved.length>2_000_000&&saved.length<=claimLimits.bytes)
+  const imported=readRegister(saved)
+  assert.deepEqual(registerSummary(imported),{entries:20_000,activeClaims:0,contestedEvents:0})
+  assert.equal(writeRegister(mergeRegisters([before,saved])),saved)
+  assert.equal(releaseOrder(imported,'TEAM-A','TEST-1').released,0)
+  assert.equal(code(()=>checkClaims(imported,'TEAM-A','TEST-1',[identities[0]])),'REGISTER_FULL')
+  assert.equal(writeRegister(full),before)
+})
+test('release capacity preserves active competing claims and earlier rounds',()=>{
+  const event='synthetic-contested-event',mine=orderPrint(ID,'TEAM-A','TEST-1')
+  let r=checkClaims(newRegister(ID),'TEAM-A','TEST-1',[event]).next
+  r=releaseOrder(r,'TEAM-A','TEST-1').next
+  r=checkClaims(r,'TEAM-A','TEST-1',[event]).next
+  r=checkClaims(r,'TEAM-A','TEST-2',[event]).next
+  r=checkClaims(r,'TEAM-A','FILLER',Array.from({length:claimLimits.claims-3},(_,i)=>'other-event-'+i)).next
+  assert.equal(registerCapacity(r).claims,claimLimits.claims)
+  assert.equal(registerSummary(r).contestedEvents,1)
+  const before=writeRegister(r),freed=releaseOrder(r,'TEAM-A','TEST-1')
+  assert.equal(freed.released,1)
+  const merged=mergeRegisters([before,writeRegister(freed.next)])
+  assert.deepEqual(merged.entries.filter(e=>e.order===mine).map(e=>e.type+e.round),['CLAIM1','RELEASE1','CLAIM2','RELEASE2'])
+  assert.equal(registerSummary(merged).contestedEvents,0)
+  assert.equal(checkClaims(merged,'TEAM-A','TEST-2',[event]).recorded,0)
+  assert.equal(registerSummary(merged).activeClaims,claimLimits.claims-2)
+  assert.equal(writeRegister(r),before)
+})
+test('release headroom cannot be spent on extra claims through an import or merge',()=>{
+  const claims=Array.from({length:claimLimits.claims+1},(_,i)=>({type:'CLAIM',event:sha256Hex('capacity-'+i),order:'0'.repeat(64),round:1}))
+  const raw=entries=>writeRegister({...newRegister(ID),entries})
+  assert.equal(code(()=>readRegister(raw(claims))),'REGISTER')
+  assert.equal(code(()=>mergeRegisters([raw(claims.slice(0,-1)),raw(claims.slice(-1))])),'REGISTER_FULL')
+})
+test('expanded register files use the same size limit in the payout file reader',async()=>{
+  const identities=Array.from({length:claimLimits.claims-1},(_,i)=>'released-event-'+i)
+  let r=checkClaims(newRegister(ID),'TEAM-A','OLD',identities).next
+  r=releaseOrder(r,'TEAM-A','OLD').next
+  const text=writeRegister(r)
+  assert.ok(text.length>2_000_000&&text.length<=claimLimits.bytes)
+  const result=await readPayoutFiles(terms,file(csv(line(one))),[file(j(one))],()=>true,[],
+    {organization:'TEAM-A',registers:[file(text)]})
+  assert.equal(result.reason,'TRACE_PAYOUT')
+  assert.equal(result.claims.capacity.claims,10_000)
+  assert.equal(result.claims.capacity.events,19_999)
+  assert.equal(readRegister(result.claims.register).entries.length,19_999)
 })
 test('checkClaims and releaseOrder never change the input register',()=>{
   const reg=readRegister(review().claims.register),before=writeRegister(reg)

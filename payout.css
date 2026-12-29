@@ -28,6 +28,7 @@
 .pay p.pay-note small{display:block;margin-top:5px;font-size:12px}
 .pay-claims{display:grid;gap:8px;justify-items:start;margin:4px 0 16px;padding:12px 16px;border:1px solid var(--nx-border);border-radius:10px}
 .pay-claims .pay-count{margin:0}
+.pay-digest{display:block;max-width:100%;overflow-wrap:anywhere}
 .pay-unit{white-space:nowrap}
 .pay-where{display:grid;gap:8px;margin:4px 0 16px;padding:12px 16px;border:1px solid var(--nx-border);border-radius:10px}
 .pay-where .pay-count{margin:0;display:grid;gap:3px}

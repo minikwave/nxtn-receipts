@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {rails,railOf,addressOn,tronToHex,hexToTron} from '../src/lib/v2/rails.ts'
-import {checkPayouts,columns,countsOnly,fetchCall,keyOf,limits,look,parsePayouts,readTronscan,reportCsv,settle,summarize} from '../src/lib/v2/arrivals.ts'
+import {checkPayouts,columns,countsOnly,fetchCall,keyOf,limits,look,needsAttention,parsePayouts,readTronscan,reportCsv,settle,summarize} from '../src/lib/v2/arrivals.ts'
 import {sampleList} from '../src/lib/v2/arrivals-sample.ts'
 
 const TRANSFER='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
@@ -92,6 +92,50 @@ test('a list that is not a payout list is refused as a whole',()=>{
   refused('x'.repeat(limits.bytes+1),'SIZE')
   refused(list(...Array.from({length:limits.rows+1},(_,i)=>base('r'+i,1,who(5),'1'))),'ROWS')
   assert.equal(parsePayouts(list(...Array.from({length:limits.rows},(_,i)=>base('r'+i,1,who(5),'1')))).rows.length,limits.rows)
+})
+
+test('quote times reject calendar rollover and preserve valid leap days and zones',()=>{
+  const invalid=['2026-02-31T00:00:00Z','2026-02-29T00:00:00Z','2100-02-29T00:00:00Z',
+    '2026-04-31T12:00:00+09:00','2026-01-02T24:00:00Z','2026-01-02T12:60:00Z','2026-01-02T12:00:60Z']
+  const good=['2024-02-29 09:00+0900','2000-02-29T00:00:00.123456789Z','2026-01-02T00:00-05:00']
+  const {rows,unread}=parsePayouts(list(...[...invalid,...good].map((at,i)=>base('time'+i,1,who(5),'1','1',at))))
+  assert.deepEqual(unread.map(r=>r.why),invalid.map(()=>'TIME'))
+  assert.deepEqual(rows.map(r=>r.quotedAt),good.map(at=>Date.parse(at.replace(' ','T'))))
+})
+
+test('unreadable block times do not fabricate a wait time or prevent a payout export',async()=>{
+  const txs={[hash(1)]:{moves:[[who(5),1_000_000n]]}}
+  for(const timestamp of ['0x20000000000000','not-a-time','1735776000',-1]){
+    const over=Object.fromEntries(railOf('base').sources.map(source=>[source.url,(method,params)=>
+      method==='eth_getBlockByNumber'?{hash:hash(1001),timestamp}:chain(txs)(method,params)]))
+    const results=await check(list(base('time',1,who(5),'1','1','2026-01-02T00:00:00Z')),txs,{over})
+    assert.equal(results[0].verdict,'ARRIVED')
+    assert.equal(results[0].at,null)
+    assert.equal(results[0].minutes,null)
+    assert.equal(summarize(results,[]).minutes,null)
+    assert.doesNotThrow(()=>reportCsv(results,[]))
+  }
+})
+
+test('the second source can supply a valid time after the first returns an invalid one',async()=>{
+  const txs={[hash(1)]:{moves:[[who(5),1_000_000n]]}}
+  const over={[railOf('base').sources[0].url]:(method,params)=>
+    method==='eth_getBlockByNumber'?{hash:hash(1001),timestamp:'0x20000000000000'}:chain(txs)(method,params)}
+  const [result]=await check(list(base('time',1,who(5),'1','1','2026-01-02T00:00:00Z')),txs,{over})
+  assert.equal(result.verdict,'ARRIVED')
+  assert.equal(result.at,T0+60_000)
+  assert.equal(result.minutes,1)
+})
+
+test('Tronscan timestamps outside the Date range stay unknown without dropping the transfer observation',()=>{
+  const receipt={hash:hash(1).slice(2),contractRet:'SUCCESS',block:1,trc20TransferInfo:[]}
+  for(const timestamp of [9_000_000_000_000_000,-1]){
+    const seen=readTronscan({...receipt,timestamp},hash(1))
+    assert.equal(seen.at,null)
+    assert.equal(seen.ok,true)
+  }
+  for(const timestamp of [1.5,'1735776000000'])assert.throws(()=>readTronscan({...receipt,timestamp},hash(1)),{message:'RECEIPT'})
+  assert.equal(readTronscan({...receipt,timestamp:T0},hash(1)).at,T0)
 })
 
 test('each payout gets the verdict that the transaction shows',async()=>{
@@ -185,6 +229,37 @@ test('one transfer pays one row: exact matches first, then what is left',async()
     ['which one','UNCLEAR',0,{source:'SEVERAL'}],['only one','SHORT',1,{}],['to itself','NO_TRANSFER',0,{self:true}]])
   assert.deepEqual(results.map(r=>r.notices.includes('NO_RECIPIENT')),[false,false,false,false,false,false,false,false,false,false,true,false])
 })
+test('shared split transfers stay unattributed in either row or transfer order',async()=>{
+  const rows=[base('a',1,who(5),'10'),base('b',1,who(5),'20'),base('independent',1,who(6),'5')]
+  const moves=[[who(5),6_000_000],[who(5),4_000_000],[who(5),12_000_000],[who(5),8_000_000],[who(6),5_000_000]]
+  for(const order of [rows,[...rows].reverse()])for(const events of [moves,[...moves].reverse()]){
+    const results=await check(list(...order),{[hash(1)]:{moves:events}})
+    assert.deepEqual(results.map(r=>[r.row.id,r.verdict,r.arrived,r.parts,r.detail.source]).sort(),[
+      ['a','UNCLEAR',null,0,'ALLOCATION'],['b','UNCLEAR',null,0,'ALLOCATION'],['independent','ARRIVED',5_000_000n,1,undefined]])
+    assert.deepEqual(summarize(results,[]).money,[{symbol:'USDC',sent:'35',arrived:'5',short:'0',unknown:'30'}])
+    const report=reportCsv(results,[])
+    assert.equal(report.split('ALLOCATION').length-1,2)
+    assert.equal(summarize(results,[]).needsReview,2)
+  }
+})
+test('an unambiguous split still sums and exact matches leave only their own transfers used',async()=>{
+  const split=[[who(5),6_000_000],[who(5),4_000_000],[who(5),12_000_000],[who(5),8_000_000]]
+  const [single]=await check(list(base('one',1,who(5),'30')),{[hash(1)]:{moves:split}})
+  assert.deepEqual([single.verdict,single.arrived,single.parts],['ARRIVED',30_000_000n,4])
+  const exact=await check(list(base('exact',1,who(5),'10'),base('split',1,who(5),'20')),
+    {[hash(1)]:{moves:[[who(5),12_000_000],[who(5),10_000_000],[who(5),8_000_000]]}})
+  assert.deepEqual(exact.map(r=>[r.verdict,r.arrived,r.parts]),[['ARRIVED',10_000_000n,1],['ARRIVED',20_000_000n,2]])
+  const separate=await check(list(base('a',1,who(5),'10'),base('b',1,who(6),'20')),
+    {[hash(1)]:{moves:[[who(5),6_000_000],[who(6),12_000_000],[who(5),4_000_000],[who(6),8_000_000]]}})
+  assert.deepEqual(separate.map(r=>[r.verdict,r.arrived,r.parts]),[['ARRIVED',10_000_000n,2],['ARRIVED',20_000_000n,2]])
+})
+test('an unnamed row cannot consume transfers still shared with another unresolved row',async()=>{
+  const named=base('named',1,who(5),'10'),unnamed=base('unnamed',1,'','20')
+  for(const rows of [[named,unnamed],[unnamed,named]]){
+    const results=await check(list(...rows),{[hash(1)]:{moves:[[who(5),6_000_000],[who(5),4_000_000]]}})
+    assert.ok(results.every(r=>r.verdict==='UNCLEAR'&&r.arrived===null&&r.detail.source==='ALLOCATION'))
+  }
+})
 test('notices: below the quote, sent twice within a day, recorded just now, before the quote',async()=>{
   const day=24*60
   const results=await check(list(
@@ -196,6 +271,32 @@ test('notices: below the quote, sent twice within a day, recorded just now, befo
     ['two days later',['RECENT'],[]],['other amount',[],[]],['early',['BEFORE_QUOTE'],[]],['an hour ago',[],[]]])
   assert.equal(results[0].minutes,.5)
   assert.deepEqual(summarize(results,[]).minutes,{rows:1,middle:.5,slowest:.5})
+})
+
+test('review counts include missing recipients and recent observations once per row',async()=>{
+  const results=await check(list(base('missing recipient',1,'','1'),base('recent',2,who(6),'1'),
+    base('both notices',3,'','1'),base('clear',4,who(8),'1')),{
+    [hash(1)]:{block:1,moves:[[who(5),1_000_000]]},[hash(2)]:{block:119,moves:[[who(6),1_000_000]]},
+    [hash(3)]:{block:119,moves:[[who(7),1_000_000]]},[hash(4)]:{block:1,moves:[[who(8),1_000_000]]}
+  },{now:T0+120*60_000})
+  assert.ok(results.every(r=>r.verdict==='ARRIVED'))
+  assert.deepEqual(results.map(needsAttention),[true,true,true,false])
+  const summary=summarize(results,[{n:6,id:'unread',why:'TIME'}])
+  assert.equal(summary.rows,5)
+  assert.equal(summary.needsReview,4)
+  assert.equal(summary.notices.NO_RECIPIENT,2)
+  assert.equal(summary.notices.RECENT,2)
+  assert.equal(countsOnly(summary).needsReview,4)
+  assert.equal(summarize([results[3]],[]).needsReview,0)
+})
+test('median waits use both middle values for an even count and omit unknown or negative waits',async()=>{
+  const results=await check(list(...[1,3,9].map((minutes,i)=>base('wait'+i,i+1,who(i+5),'1','1','2026-01-02T00:00:00Z'))),
+    Object.fromEntries([1,3,9].map((minutes,i)=>[hash(i+1),{block:minutes,moves:[[who(i+5),1_000_000]]}])))
+  assert.deepEqual(summarize(results.slice(0,2),[]).minutes,{rows:2,middle:2,slowest:3})
+  assert.deepEqual(summarize(results,[]).minutes,{rows:3,middle:3,slowest:9})
+  const mixed=[...results.slice(0,2),{...results[0],minutes:null},{...results[0],minutes:-1}]
+  assert.deepEqual(countsOnly(summarize(mixed,[])).minutes,{rows:2,middle:2,slowest:3})
+  assert.equal(summarize(mixed.slice(2),[]).minutes,null)
 })
 
 const [one,two,three,four]=railOf('base').sources.map(s=>s.url)

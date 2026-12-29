@@ -47,10 +47,20 @@ function amount(text:string,decimals:number):bigint|null{
 }
 /** A time without its zone could be hours off, so it is not accepted. */
 function instant(text:string):number|null{
-  const m=/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?) ?(Z|[+-]\d{2}:?\d{2})$/i.exec(text)
-  const at=m?Date.parse(`${m[1]}T${m[2]}${m[3].toUpperCase().replace(/^([+-]\d{2})(\d{2})$/,'$1:$2')}`):NaN
+  const m=/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)? ?(Z|[+-]\d{2}:?\d{2})$/i.exec(text)
+  if(!m)return null
+  const [year,month,day,hour,minute,second]=[m[1],m[2],m[3],m[4],m[5],m[6]??'0'].map(Number)
+  const leap=year%4===0&&(year%100!==0||year%400===0)
+  const days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31]
+  // Date.parse rolls February 31 and 24:00 into another day. Do not change the time supplied by the reviewer.
+  if(month<1||month>12||day<1||day>days[month-1]||hour>23||minute>59||second>59)return null
+  const time=m[4]+':'+m[5]+(m[6]?':'+m[6]+(m[7]?'.'+m[7]:''):'')
+  const at=Date.parse(`${m[1]}-${m[2]}-${m[3]}T${time}${m[8].toUpperCase().replace(/^([+-]\d{2})(\d{2})$/,'$1:$2')}`)
   return Number.isFinite(at)?at:null
 }
+// Chain timestamps describe elapsed time since the epoch. The upper bound is JavaScript's Date range.
+const maxTimestamp=8_640_000_000_000_000
+const validTimestamp=(value:unknown):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0&&value<=maxTimestamp
 /** Rows are numbered as a spreadsheet shows them, with the header as row 1. A row that cannot be read does not stop the others. */
 export function parsePayouts(text:string):{rows:Row[]; unread:Unread[]}{
   if(typeof text!=='string'||text.length>limits.bytes)fail('SIZE')
@@ -132,7 +142,7 @@ export function readTronscan(answer:unknown,hash:string):Seen|null{
     if(!token||!from||!to||typeof m.amount_str!=='string'||!/^\d+$/.test(m.amount_str))throw Error('RECEIPT')
     return {token,from,to,units:BigInt(m.amount_str)}
   })
-  return {ok,block:String(r.block),blockHash:null,at:r.timestamp as number,moves}
+  return {ok,block:String(r.block),blockHash:null,at:validTimestamp(r.timestamp)?r.timestamp:null,moves}
 }
 const print=(m:Move)=>[m.token,m.from,m.to,m.units].join(' ')
 /** Both sources must name the same block and show the same transfers of the tokens we know. Of other tokens only what both show is kept. */
@@ -171,8 +181,10 @@ async function dated(seen:Seen,sources:readonly Source[],call:Call):Promise<Seen
   for(const source of sources){
     try{
       const block=await call(source,'eth_getBlockByNumber',['0x'+BigInt(seen.block).toString(16),false]) as {hash?:unknown;timestamp?:unknown}|null
-      if(block&&typeof block.hash==='string'&&block.hash.toLowerCase()===seen.blockHash&&typeof block.timestamp==='string')
-        return {...seen,at:Number(BigInt(block.timestamp))*1000}
+      if(block&&typeof block.hash==='string'&&block.hash.toLowerCase()===seen.blockHash&&typeof block.timestamp==='string'&&/^0x[0-9a-f]+$/i.test(block.timestamp)){
+        const at=Number(BigInt(block.timestamp))*1000
+        if(validTimestamp(at))return {...seen,at}
+      }
     }catch{/* the other source may answer */}
   }
   return seen
@@ -223,14 +235,15 @@ export type Detail={
   poor?:true                       // FAILED_INSIDE: because the paying wallet held too little
   sameAs?:number[]                 // SAME_TRANSFER: rows that already use the transfer
   foundOn?:string[]                // NOT_FOUND: networks that do know the hash
-  source?:Exclude<Look['state'],'READ'|'NONE'>|'SEVERAL'  // UNCLEAR: what the sources did, or several transfers and no recipient to tell them apart
+  source?:Exclude<Look['state'],'READ'|'NONE'>|'SEVERAL'|'ALLOCATION'  // UNCLEAR: source disagreement or transfers that cannot be attributed to one row
 }
 export type Result={row:Row; verdict:Verdict; arrived:bigint|null; parts:number; at:number|null; minutes:number|null
   notices:Notice[]; repeats:number[]; detail:Detail; by:string[]}
 const HOUR=3_600_000
 export const keyOf=(r:Pick<Row,'rail'|'hash'>)=>r.rail.id+':'+r.hash
 
-/** Every transfer goes to one row at most. Exact matches are made first, so a split or short payout cannot take another row's transfer. */
+/** Every transfer goes to one row at most. Exact matches are made first. Remaining transfers
+ * are attributed only when one unresolved row can use them; amounts alone do not map split payments to orders. */
 function share(rows:readonly Row[],moves:readonly Move[]){
   const used=new Map<Move,number>(),got=new Map<Row,Move[]>()
   const fits=(r:Row,m:Move)=>m.token===r.token.address&&m.units>0n&&m.from!==m.to&&(r.recipient===null||m.to===r.recipient)
@@ -241,15 +254,20 @@ function share(rows:readonly Row[],moves:readonly Move[]){
     const exact=free(r).find(m=>m.units===r.sent)
     if(exact)take(r,[exact])
   }
-  for(const r of rows){
-    if(got.has(r))continue
-    const left=free(r)
+  const pending=rows.filter(r=>!got.has(r)),candidates=new Map(pending.map(r=>[r,free(r)]))
+  const wanted=new Map<Move,Row[]>(),ambiguous=new Set<Row>()
+  for(const [r,list] of candidates)for(const m of list)wanted.set(m,[...(wanted.get(m)??[]),r])
+  for(const owners of wanted.values())if(owners.length>1)owners.forEach(r=>ambiguous.add(r))
+  for(const r of pending){
+    if(ambiguous.has(r))continue
+    const left=candidates.get(r)!
     if(left.length&&(r.recipient!==null||left.length===1))take(r,left)
   }
-  return {used,got,fits,free}
+  return {used,got,fits,free,ambiguous}
 }
 function judge(row:Row,seen:Seen,input:string|null,s:ReturnType<typeof share>):Pick<Result,'verdict'|'arrived'|'parts'|'detail'>{
   if(!seen.ok)return {verdict:'FAILED',arrived:0n,parts:0,detail:{}}
+  if(s.ambiguous.has(row))return {verdict:'UNCLEAR',arrived:null,parts:0,detail:{source:'ALLOCATION'}}
   const mine=s.got.get(row)
   if(mine){
     const arrived=mine.reduce((sum,m)=>sum+m.units,0n)
@@ -361,6 +379,8 @@ export function fetchCall(signal?:AbortSignal,{get=fetch,wait=ms=>new Promise(do
   }
 }
 
+/** Every notice needs review, including a missing recipient or an observation less than an hour old. */
+export const needsAttention=(r:Result)=>r.verdict!=='ARRIVED'||r.notices.length>0
 export function summarize(results:readonly Result[],unread:readonly Unread[]){
   const count=<K extends string>(keys:readonly K[],of:(r:Result)=>readonly K[])=>
     Object.fromEntries(keys.map(k=>[k,results.filter(r=>of(r).includes(k)).length])) as Record<K,number>
@@ -372,14 +392,15 @@ export function summarize(results:readonly Result[],unread:readonly Unread[]){
       short:sum(r=>r.arrived!==null&&r.arrived<r.row.sent?r.row.sent-r.arrived:0n),unknown:sum(r=>r.arrived===null?r.row.sent:0n)}
   })
   const waits=results.flatMap(r=>r.minutes!==null&&r.minutes>=0?[r.minutes]:[]).sort((a,b)=>a-b)
-  return {rows:results.length+unread.length,unread:unread.length,verdicts:count(verdicts,r=>[r.verdict]),notices:count(notices,r=>r.notices),
+  return {rows:results.length+unread.length,unread:unread.length,needsReview:results.filter(needsAttention).length+unread.length,
+    verdicts:count(verdicts,r=>[r.verdict]),notices:count(notices,r=>r.notices),
     networks:Object.fromEntries(rails.flatMap(rail=>{const n=results.filter(r=>r.row.rail.id===rail.id).length;return n?[[rail.names[0],n]]:[]})) as Record<string,number>,
-    money,minutes:waits.length?{rows:waits.length,middle:waits[(waits.length-1)>>1],slowest:waits.at(-1)!}:null}
+    money,minutes:waits.length?{rows:waits.length,middle:(waits[(waits.length-1)>>1]+waits[waits.length>>1])/2,slowest:waits.at(-1)!}:null}
 }
 export type Summary=ReturnType<typeof summarize>
 /** For someone who may not share the list itself: how many rows ended how, without amounts, addresses, hashes or ids. */
 export function countsOnly(s:Summary){
-  return {schema:'NEXTON_ARRIVALS_1',rows:s.rows,unread:s.unread,verdicts:s.verdicts,notices:s.notices,networks:s.networks,minutes:s.minutes,
+  return {schema:'NEXTON_ARRIVALS_1',rows:s.rows,unread:s.unread,needsReview:s.needsReview,verdicts:s.verdicts,notices:s.notices,networks:s.networks,minutes:s.minutes,
     settlement:false,mayPay:false}
 }
 const signed=(n:bigint,d:number)=>(n<0n?'-':'')+decimal(n<0n?-n:n,d)

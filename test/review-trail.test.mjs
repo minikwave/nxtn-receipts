@@ -92,11 +92,11 @@ test('a transfer listed by another order points at this order\'s row',()=>{
   assert.ok(!j(b.claims).includes(one.hash))
 })
 
-test('missing history is warned about on every result and never blocks it',()=>{
+test('missing history or unverified copy completeness stays visible on every result',()=>{
   assert.deepEqual(run().warnings,['NO_PRIOR','NO_REGISTER'])
   const older=receipt('7',1n,8453,digest('e'))
   const full=run([line(one),line(older,'PRIOR','OLD')],[one],{},[],{organization:'TEAM-A',registers:[empty]})
-  assert.equal(full.reason,'TRACE_PAYOUT');assert.deepEqual(full.warnings,[])
+  assert.equal(full.reason,'TRACE_PAYOUT');assert.deepEqual(full.warnings,['REGISTER_SCOPE'])
   assert.deepEqual(run([line(one),line(older,'PRIOR','OLD')]).warnings,['NO_REGISTER'])
   const held=run(undefined,[receipt('12',1n)])
   assert.equal(held.reason,'QUANTITY');assert.deepEqual(held.warnings,['NO_PRIOR','NO_REGISTER'])
@@ -107,7 +107,7 @@ test('early holds from the file picker keep the register warning',async()=>{
   const r=await readPayoutFiles(terms,file(csv(line(one))),[file(j(one))],()=>true,[file('{}')])
   assert.equal(r.reason,'RECORD');assert.deepEqual(r.warnings,['NO_REGISTER'])
   const s=await readPayoutFiles(terms,file(csv(line(one))),[file(j(one))],()=>true,[],{organization:'TEAM-A',registers:[file(empty)]})
-  assert.deepEqual(s.warnings,['NO_PRIOR'])
+  assert.deepEqual(s.warnings,['NO_PRIOR','REGISTER_SCOPE'])
 })
 
 test('saved counts keep per-reason totals and never the rows, files or fields',()=>{

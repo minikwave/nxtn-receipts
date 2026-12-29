@@ -16,9 +16,13 @@ Open `/arrivals` or `/arrivals?lang=ko` and add a CSV of payouts you already sen
 | Payout failed inside | The transaction went through and the payout in it did not. Smart accounts (ERC-4337) and Safe wallets can end like this: the transaction's own status is success, and nothing reached the recipient. The page finds the transfer that the call asked for, and names a balance that was too small when the wallet left that reason |
 | Listed twice | Another row already uses the transfer. Either one payout is listed twice or one was never sent |
 | Not found | Two sources do not know the hash. If another network does, it is named |
-| Not confirmed | Fewer than two sources answered, or they disagree |
+| Not confirmed | Fewer than two sources answered, they disagree, or several payout rows match the same remaining transfers (`ALLOCATION`) |
 
 It also points out amounts below the quote, the same amount sent to the same address within a day, and how long each payout took from the quote.
+
+Exact single-transfer matches are assigned first. Split transfers are added only when the remaining transfers belong to one unresolved payout row. If several rows can use the same transfers, each stays unconfirmed; an order-to-event mapping from the ledger is needed. Reordering the CSV does not assign those split amounts to a different order.
+
+The heading, **To check** filter and saved `needsReview` count include every notice, including a missing recipient and a transfer recorded within the last hour. An amount-only match therefore remains visible for review. The median wait is the middle value for an odd count and the mean of the two middle values for an even count. Only nonnegative, known waits are counted. Quote times require a real calendar date and a time zone; an unusable chain timestamp leaves the wait unknown while preserving the transfer observation and CSV export.
 
 * **Columns**: `chain`, `asset`, `tx_hash` and `sent` are required. `recipient`, `quoted`, `quoted_at` and `id` are optional, the order is free and other columns are ignored. A time needs its zone.
 * **Networks**: Ethereum, BNB Smart Chain, Polygon, Avalanche, XDC Network, Arbitrum One, Base, OP Mainnet and Tron, for USDC and USDT. XDC has USDC only and Tron has USDT only. Tokens are matched by contract, never by symbol. [rails.ts](src/lib/v2/rails.ts) lists the contracts and the sources. Solana is not included, because only one source answers a browser without a key.
@@ -205,7 +209,7 @@ The result and the saved counts say whether the terms were typed (`MANUAL`) or t
 
 ## Payout review · event claim register
 
-A payout review looks at one order. On its own it cannot see that a second order, perhaps reviewed by someone else at the same moment, lists the same transfer as its payout. The optional event claim register closes that gap. Save a new register from `/payout`, then add it, with an organization ID, to each review.
+A payout review looks at one order. On its own it cannot see that a second order, perhaps reviewed by someone else at the same moment, lists the same transfer as its payout. The optional event claim register compares the orders present in the selected copies. It cannot see unshared copies or later changes. Save a new register from `/payout`, then add it, with an organization ID, to each review.
 
 | Situation | Result |
 | --- | --- |
@@ -218,10 +222,24 @@ A payout review looks at one order. On its own it cannot see that a second order
 
 The register stores fingerprints only: SHA-256 of `NEXTON_EVENT_CLAIMS_V1`, the kind (`EVENT` or `ORDER`), the register's random ID and the value, one per line. No order ID, organization ID, hash, address or amount is written. Anyone who holds the register and knows a value can still test a fingerprint, so keep the register within the reviewing team. Only the exact text the page writes is accepted (`REGISTER`), copies of different registers are never merged (`REGISTER_MISMATCH`), and the saved counts carry claim counts without fingerprints. A register records what each order asserted. It does not prove who owns a transfer, and it never makes a payout, reissue or settlement decision: the file keeps `mayPay: false`.
 
+Each register has a lifetime budget of **10,000 CLAIM records**, plus one reserved RELEASE record per claim, for **20,000 total events / 4 MB**. Claims and releases both remain in the version 1 canonical format, including all earlier rounds and conflicting claims. Reading, merging, recording and cancellation use the same limits. A valid legacy register with 10,000 claims can still release every active claim. Releasing an order does not free its consumed claim budget; resuming consumes a new claim and each event/order pair retains the existing 1,000-round limit. Identical retries add nothing even when the claim budget is full. Merging copies must also fit the claim budget.
+
+The screen reports the CLAIM budget and total event count separately. A saved file above the previous 10,000-event or 2 MB limit cannot be opened by the old application; all reviewers sharing it must use this version. Existing files and their fingerprints remain valid. Preserve all copies and history when the claim budget is exhausted. There is no automatic compaction, deletion or rotation into a new register, which would separate the fingerprints and lose cross-order context.
+
+### Offline register handoff
+
+Every local review with a register now keeps `REGISTER_SCOPE`, even when all supplied rows and copies agree. `CLEAR` means new claims were recorded within those copies; it does not mean the team supplied every copy. `RETRY` means the selected state did not need a new claim. Neither state reserves an event for the whole team.
+
+Save both the resulting register and `NEXTON_Register_Handoff.json`. The note records the number of selected files, distinct states and repeated states, the SHA-256 digests of the canonical input states, and the output register's digest and counts. It contains no file names, order IDs, organization IDs, transaction hashes, addresses, amounts or individual event/order fingerprints. Digests refer to the canonical LF-terminated register text, not to arbitrary file line endings. Keep the note within the reviewing team.
+
+The output must preserve every selected input's historical claim and release. The note always says `scope: SELECTED_COPIES_ONLY`, `completeness: UNVERIFIED`, `authenticated: false`, `atomicReservation: false`, `settlement: false` and `mayPay: false`. A zero conflict count is not an ownership or completeness attestation. The count-only review export remains version 2 and carries `REGISTER_SCOPE` without the state digests.
+
+Cancellation also prepares a handoff note and a repeatable result-download button. A browser download request is not proof that a file was saved or copied to the team's canonical location. Assign that location, a custodian and the copy-collection cutoff before using a handoff operationally; the [register handoff runbook](docs/REGISTER_HANDOFF.md) gives the procedure. No shared backend, remote upload or atomic reservation is added by this change.
+
 ## Payout review · where to look again
 
 A withheld review now says where the evidence sits. Under the reason, **Where to look** lists every reason found at the stage where the review stopped, each with its CSV rows (the header is row 1), the receipt files by their position in the selection (#1 is the first file the browser passes) and, for `TERMS_MISMATCH`, the typed amounts that differ from the quote and fill records. A difference in asset, recipient or amount points only at the files that differ. The first reason in the list is still the result's reason, in the same order of checks as before. A repeated receipt that counts once is located the same way without withholding the totals. File names appear next to the positions only when the reviewer ticks the box, and only on that device.
 
-Missing history is reported with every local result, withheld or not. `NO_PRIOR` means the CSV had no PRIOR rows, so an earlier credit of the same transfer cannot be seen. `NO_REGISTER` means no event claim register was added, so another order listing the same transfer was not checked. Neither warning blocks a review, and nothing in a result turns into a payable state.
+Missing or incomplete history is reported with every local result, withheld or not. `NO_PRIOR` means the CSV had no PRIOR rows, so an earlier credit of the same transfer cannot be seen. `NO_REGISTER` means no event claim register was added, so another order listing the same transfer was not checked. `REGISTER_SCOPE` means only the selected copies were compared and other reviewers' latest copies remain unverified. These warnings do not block a local review, and nothing in a result turns into a payable state.
 
 Locations stay on the screen. The saved counts (version 2) keep, per reason, how many rows, files and typed fields it points at, plus the warning codes. Row numbers, file positions, file names, fingerprints and amounts are left out, and the file keeps `review: HUMAN_REQUIRED`, `authenticated: false`, `settlement: false` and `mayPay: false`.

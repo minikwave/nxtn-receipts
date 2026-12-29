@@ -5,7 +5,9 @@ import {readTransfer, utcInstant} from './recheck.ts'
 import {orders19, reconcile19, schema, limits} from './orders.ts'
 import {inspectBatch} from './batch.ts'
 import {linkExecution, maxRecordBytes} from './execution.ts'
-import {mergeRegisters, checkClaims, writeRegister, claimLimits} from './claims.ts'
+import {mergeRegisters, checkClaims, writeRegister, claimLimits, registerCapacity} from './claims.ts'
+import {registerHandoff} from './register-handoff.ts'
+import type {RegisterHandoff} from './register-handoff.ts'
 
 export const payoutSchema='order_id,sender,'+schema
 // gross, fee and swap may stay empty when quote and fill records supply them.
@@ -47,7 +49,8 @@ export type ClaimInput={organization:string; registers:string[]}
 // CONTESTED: another order holds a listed event. CHANGED: this order holds events it no longer lists.
 // copies: register files merged for this review. register: the merged text with this order's new claims.
 export type ClaimResult={state:'CLEAR'|'RETRY'|'CONTESTED'|'CHANGED'; events:number; recorded:number;
-  contested:number; stale:number; order:string; others:string[]; copies:number; register:string}
+  contested:number; stale:number; order:string; others:string[]; copies:number; register:string; capacity:ReturnType<typeof registerCapacity>;
+  handoff:RegisterHandoff}
 // Where a reviewer finds the evidence again for one reason. rows: payout CSV rows, header = row 1.
 // files: positions of the selected transfer files in the order the browser passed them, first = 1.
 // fields: typed amounts that differ from the quote and fill records. For the current screen only:
@@ -55,7 +58,8 @@ export type ClaimResult={state:'CLEAR'|'RETRY'|'CONTESTED'|'CHANGED'; events:num
 export type Where={reason:string; rows:number[]; files:number[]; fields:TermField[]}
 // NO_PRIOR: the CSV has no PRIOR rows, so an earlier credit of the same transfer cannot be seen.
 // NO_REGISTER: no event claim register, so another order listing the same transfer is not checked.
-export type Warning='NO_PRIOR'|'NO_REGISTER'
+// REGISTER_SCOPE: selected copies cannot prove that every reviewer supplied their latest copy.
+export type Warning='NO_PRIOR'|'NO_REGISTER'|'REGISTER_SCOPE'
 export type Result={origin:Origin; termsInput:TermsInput; files:number; unique:number; duplicates:number; priorRows:number;
   reason:string; values:ReturnType<typeof totals>|null; claims:ClaimResult|null; where:Where[]; warnings:Warning[]}
 function hold(origin:Origin,reason:string,files=0,termsInput:TermsInput=origin==='SIMULATED'?'SIMULATED':'MANUAL',
@@ -81,7 +85,7 @@ function collect(){
 const known=['ORDER_ID','LEDGER','COUNT','SENDER','PRIOR','ASSET','MIXED','CONFLICT','EXCLUDED','UNPAIRED',
   'REUSED','MISSING','POSITION','NETWORK','RECIPIENT','QUANTITY','AMOUNT','FILE','CONTRACT','INDEX','HASH',
   'RECORD','RECORD_ORDER','RECORD_NETWORK','RECORD_UNITS','RECORD_INPUT','PARTIAL','EXPIRED','FEE_MODE','FEE_TWICE','TERMS_MISMATCH',
-  'CLAIMED','CLAIM_CHANGED','REGISTER','REGISTER_MISMATCH','REGISTER_FULL','ORG']
+  'CLAIMED','CLAIM_CHANGED','REGISTER','REGISTER_MISMATCH','REGISTER_FULL','REGISTER_HISTORY','ORG']
 export const recordCount=2
 export function reviewPayout(terms:Terms,csv:string,files:string[],executionRecords:string[]=[],
   claimInput:ClaimInput|null=null):Result {
@@ -89,7 +93,7 @@ export function reviewPayout(terms:Terms,csv:string,files:string[],executionReco
   const termsInput:TermsInput=Array.isArray(executionRecords)&&executionRecords.length?'RECORDS':'MANUAL'
   let claims:ClaimResult|null=null,priorRows:number|null=null
   // Missing history is reported with every result, held or not. It never blocks and never clears a review.
-  const warnings=():Warning[]=>[...(priorRows===0?['NO_PRIOR' as const]:[]),...(claimInput?[]:['NO_REGISTER' as const])]
+  const warnings=():Warning[]=>[...(priorRows===0?['NO_PRIOR' as const]:[]),...(claimInput?['REGISTER_SCOPE' as const]:['NO_REGISTER' as const])]
   try{
     guard(id(terms.orderId),'ORDER_ID')
     guard(typeof csv==='string'&&csv.length<=maxLedgerBytes&&new TextEncoder().encode(csv).length<=maxLedgerBytes,'LEDGER')
@@ -121,9 +125,10 @@ export function reviewPayout(terms:Terms,csv:string,files:string[],executionReco
       // Record this order's events before any other check, so a later order that lists the same
       // event is held even when this review stops for another reason.
       const c=checkClaims(mergeRegisters(claimInput.registers),claimInput.organization,terms.orderId,list.map(x=>x.identity))
+      const updatedRegister=writeRegister(c.next)
       claims={state:c.contested?'CONTESTED':c.stale?'CHANGED':c.recorded?'CLEAR':'RETRY',events:c.events,recorded:c.recorded,
         contested:c.contested,stale:c.stale,order:c.order,others:c.others,copies:claimInput.registers.length,
-        register:writeRegister(c.next)}
+        register:updatedRegister,capacity:registerCapacity(c.next),handoff:registerHandoff(claimInput.registers,updatedRegister)}
       if(c.contested)throw new Held([at('CLAIMED',list.filter(x=>c.contestedIdentities.includes(x.identity)).map(x=>x.n))])
       // Stale claims belong to rows this CSV no longer has, so there is no row to point at.
       guard(!c.stale,'CLAIM_CHANGED')
@@ -230,7 +235,7 @@ export async function readPayoutFiles(terms:Terms,ledger:Pick<File,'size'|'text'
   const input={...terms},files=[...selected],kept=[...recordFiles]
   const claim=claimFiles?{organization:claimFiles.organization,registers:[...claimFiles.registers]}:null
   const termsInput:TermsInput=kept.length?'RECORDS':'MANUAL'
-  const early:Warning[]=claim?[]:['NO_REGISTER']
+  const early:Warning[]=claim?['REGISTER_SCOPE']:['NO_REGISTER']
   try{
     if(!current())return null
     guard(ledger.size>0&&ledger.size<=maxLedgerBytes,'LEDGER')
