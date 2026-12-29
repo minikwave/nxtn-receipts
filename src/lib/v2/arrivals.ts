@@ -13,7 +13,7 @@ export const columns=['id','chain','asset','tx_hash','recipient','sent','quoted'
 const needed=['chain','asset','tx_hash','sent']
 export type Row={n:number; id:string; rail:Rail; token:Token; hash:string; recipient:string|null
   sent:bigint; quoted:bigint|null; quotedAt:number|null}
-export type Field='CHAIN'|'ASSET'|'HASH'|'RECIPIENT'|'SENT'|'QUOTED'|'TIME'
+export type Field='COLUMNS'|'CHAIN'|'ASSET'|'HASH'|'RECIPIENT'|'SENT'|'QUOTED'|'TIME'
 export type Unread={n:number; id:string; why:Field}
 
 const fail=(code:string):never=>{throw Error(code)}
@@ -72,6 +72,9 @@ export function parsePayouts(text:string):{rows:Row[]; unread:Unread[]}{
   for(const [i,line] of body.entries()){
     if(line.every(c=>c.trim()===''))continue
     if(rows.length+unread.length>=limits.rows)fail('ROWS')
+    // Never guess shifted fields. An unquoted 1,234 can otherwise become a payment of 1.
+    // Even the id may be in the wrong column, so refer to this row by its position only.
+    if(line.length!==names.length){unread.push({n:i+2,id:'',why:'COLUMNS'});continue}
     const get=(name:typeof columns[number])=>(line[column(name)]??'').trim()
     const n=i+2,id=get('id').slice(0,80)
     const rail=railOf(get('chain')),symbol=get('asset').toUpperCase().replace('₮','T')
@@ -418,7 +421,8 @@ export function reportCsv(results:readonly Result[],unread:readonly Unread[]):st
     const show=(n:bigint|null)=>n===null?'':signed(n,r.row.token.decimals)
     return {n:r.row.n,line:[String(r.row.n),id(r.row.id),r.row.rail.names[0],r.row.token.symbol,r.row.hash,r.verdict,show(r.row.sent),show(r.arrived),
       show(r.arrived===null?null:r.arrived-r.row.sent),show(r.row.quoted),show(r.parts>0&&r.row.quoted!==null?r.arrived!-r.row.quoted:null),
-      r.at===null?'':new Date(r.at).toISOString(),r.minutes===null?'':r.minutes.toFixed(1),reason(r),
+      // The block time describes the transaction. Only an attributed transfer has an arrival time.
+      r.parts===0||r.at===null?'':new Date(r.at).toISOString(),r.minutes===null?'':r.minutes.toFixed(1),reason(r),
       r.notices.map(k=>k==='REPEAT'?'REPEAT row '+r.repeats.join(' '):k).join('; '),r.by.join(' ')]}
   }),...unread.map(u=>({n:u.n,line:[String(u.n),id(u.id),'','','','NOT_READ','','','','','','','',u.why,'','']}))].sort((a,b)=>a.n-b.n)
   return ['row,id,chain,asset,tx_hash,result,sent,arrived,difference,quoted,difference_to_quote,arrived_at,minutes_from_quote,reason,notices,sources',

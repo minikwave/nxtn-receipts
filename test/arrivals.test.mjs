@@ -183,7 +183,9 @@ test('a payout that failed inside a transaction that went through is named as su
     ['p4','FAILED_INSIDE',0n,{tried:10_000_000n}],['p5','FAILED_INSIDE',0n,{tried:10_000_000n}],['p6','FAILED_INSIDE',0n,{tried:9_990_000n}],['p7','FAILED_INSIDE',0n,{tried:10_000_000n}],
     ['paid in the same one','ARRIVED',10_000_000n,{}],['the fee','FAILED_INSIDE',0n,{tried:11_000n,poor:true}]])
   const lines=reportCsv(results,[]).split('\r\n')
-  assert.match(lines[1],/,FAILED_INSIDE,10,0,-10,,,2026-01-02T00:01:00\.000Z,,"tried 10, balance too low",,/)
+  // The successful outer transaction keeps its block time. The failed payout has no arrival.
+  assert.equal(results[0].at,Date.parse('2026-01-02T00:01:00.000Z'))
+  assert.match(lines[1],/,FAILED_INSIDE,10,0,-10,,,,,"tried 10, balance too low",,/)
   assert.match(lines[6],/,tried 9\.99,,/)
   assert.deepEqual([summarize(results,[]).verdicts.FAILED_INSIDE,summarize(results,[]).money[0].short],[8,'70.011'])
 })
